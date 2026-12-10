@@ -13,6 +13,9 @@
   ],
   "author": "Jon Asplund <jon.asplund@gmail.com>",
   "license": "MIT",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "npm run clean && tsc -p .",
@@ -21,13 +24,11 @@
     "prepack": "npm run build"
   },
   "dependencies": {
-    "jsdom": "^19.0.0",
-    "node-fetch": "^2.7.0"
+    "jsdom": "^31.1.0"
   },
   "devDependencies": {
-    "@types/jsdom": "^16.2.14",
-    "@types/node": "^22.0.0",
-    "@types/node-fetch": "2",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.12",
     "typescript": "^7.0.2"
   }
 }

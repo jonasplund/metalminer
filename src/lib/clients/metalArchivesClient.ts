@@ -1,10 +1,9 @@
-import nodeFetch from 'node-fetch';
 import { MetalArchivesSearchResponse } from '../../types/metalArchives';
 
 const baseUrl = 'https://www.metal-archives.com';
 
 const fetchMetalArchives = async (url: string): Promise<Pick<Response, 'json' | 'text'>> => {
-  const response = await (globalThis.fetch ?? nodeFetch)(url);
+  const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Metal Archives returned HTTP ${response.status} for ${url}`);
   }
