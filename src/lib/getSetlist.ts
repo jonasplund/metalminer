@@ -1,16 +1,16 @@
 import { FunctionCallee } from '../types/FunctionCallee';
 import { SongInfo } from '../types/SongInfo';
-import { Config } from './config';
+import { ConfigObject } from '../types/ConfigObject';
 import { functionCalleeSorter } from './functionCalleeSorter';
 import { setlistfmSetlist } from './setlists/setlistfmSetlist';
 
-export const getSetlist = () => async (songInfo: SongInfo) => {
+export const getSetlist = (settings: ConfigObject) => async (songInfo: SongInfo) => {
   const functions: FunctionCallee<string[]>[] = [
     {
       name: 'setlistfm',
-      func: setlistfmSetlist,
+      func: (songInfo: SongInfo) => setlistfmSetlist(songInfo, settings.setlistfm!.apiKey),
       prio: 1,
-      enabled: Config.settings.remotesEnabled.setlistfm,
+      enabled: settings.remotesEnabled.setlistfm,
     },
   ];
   const results = await Promise.allSettled(

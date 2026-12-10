@@ -1,11 +1,14 @@
-import { DataFetcher } from '../../types/DataFetcher';
+import { SongInfo } from '../../types/SongInfo';
 import { lastfmClient } from '../clients/lastfmClient';
 
-export const lastfmSimilarArtists: DataFetcher<string[]> = async (songInfo) => {
+export const lastfmSimilarArtists = async (
+  songInfo: SongInfo,
+  apiKey: string
+): Promise<string[] | undefined> => {
   if (!songInfo || !songInfo.artist) {
     return;
   }
-  const response = await lastfmClient.getSimilarArtists(songInfo.artist);
+  const response = await lastfmClient.getSimilarArtists(songInfo.artist, apiKey);
   if (response.error) {
     return;
   }

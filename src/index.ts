@@ -1,4 +1,4 @@
-import { Config } from './lib/config';
+import { validateConfig } from './lib/config';
 import { getBandInfo } from './lib/getBandInfo';
 import { getLyrics } from './lib/getLyrics';
 import { getSetlist } from './lib/getSetlist';
@@ -7,12 +7,18 @@ import { getVideo } from './lib/getVideo';
 import { ConfigObject } from './types/ConfigObject';
 
 export const metalminer = (settings: ConfigObject) => {
-  Config.init(settings);
+  validateConfig(settings);
+  const instanceSettings: ConfigObject = {
+    remotesEnabled: { ...settings.remotesEnabled },
+    lastfm: settings.lastfm && { ...settings.lastfm },
+    setlistfm: settings.setlistfm && { ...settings.setlistfm },
+    youtube: settings.youtube && { ...settings.youtube },
+  };
   return {
-    getLyrics: getLyrics(),
-    getBandInfo: getBandInfo(),
-    getSimilarArtists: getSimilarArtists(),
-    getVideo: getVideo(),
-    getSetlist: getSetlist(),
+    getLyrics: getLyrics(instanceSettings),
+    getBandInfo: getBandInfo(instanceSettings),
+    getSimilarArtists: getSimilarArtists(instanceSettings),
+    getVideo: getVideo(instanceSettings),
+    getSetlist: getSetlist(instanceSettings),
   };
 };

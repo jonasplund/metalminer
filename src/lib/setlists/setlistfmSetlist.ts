@@ -1,12 +1,14 @@
-import { DataFetcher } from '../../types/DataFetcher';
 import { SongInfo } from '../../types/SongInfo';
 import { setlistfmClient } from '../clients/setlistfmClient';
 
-export const setlistfmSetlist: DataFetcher<string[]> = async (songInfo: SongInfo) => {
+export const setlistfmSetlist = async (
+  songInfo: SongInfo,
+  apiKey: string
+): Promise<string[] | undefined> => {
   if (!songInfo || !songInfo.artist) {
     return;
   }
-  const searchArtistResponse = await setlistfmClient.searchArtists(songInfo.artist);
+  const searchArtistResponse = await setlistfmClient.searchArtists(songInfo.artist, apiKey);
 
   if (!searchArtistResponse.artist) {
     return;
@@ -20,7 +22,7 @@ export const setlistfmSetlist: DataFetcher<string[]> = async (songInfo: SongInfo
   }
   const mbid = artist.mbid;
 
-  const searchSetlistResponse = await setlistfmClient.searchSetlist(mbid);
+  const searchSetlistResponse = await setlistfmClient.searchSetlist(mbid, apiKey);
   if (!searchSetlistResponse.setlist) {
     return;
   }

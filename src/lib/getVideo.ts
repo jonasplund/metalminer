@@ -1,16 +1,16 @@
 import { FunctionCallee } from '../types/FunctionCallee';
 import { SongInfo } from '../types/SongInfo';
-import { Config } from './config';
+import { ConfigObject } from '../types/ConfigObject';
 import { functionCalleeSorter } from './functionCalleeSorter';
 import { youtubeVideo } from './videos/youtubeVideo';
 
-export const getVideo = () => async (songInfo: SongInfo) => {
+export const getVideo = (settings: ConfigObject) => async (songInfo: SongInfo) => {
   const functions: FunctionCallee<string>[] = [
     {
       name: 'Youtube',
-      func: youtubeVideo,
+      func: (songInfo: SongInfo) => youtubeVideo(songInfo, settings.youtube!),
       prio: 1,
-      enabled: Config.settings.remotesEnabled.google && Config.settings.remotesEnabled.youtube,
+      enabled: settings.remotesEnabled.google && settings.remotesEnabled.youtube,
     },
   ];
   const results = await Promise.allSettled(

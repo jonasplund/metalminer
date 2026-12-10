@@ -1,23 +1,23 @@
 import { FunctionCallee } from '../types/FunctionCallee';
 import { SongInfo } from '../types/SongInfo';
-import { Config } from './config';
+import { ConfigObject } from '../types/ConfigObject';
 import { functionCalleeSorter } from './functionCalleeSorter';
 import { lastfmSimilarArtists } from './similarArtists/lastfmSimilarArtists';
 import { metalArchivesSimilarArtists } from './similarArtists/metalArchivesSimilarArtists';
 
-export const getSimilarArtists = () => async (songInfo: SongInfo) => {
+export const getSimilarArtists = (settings: ConfigObject) => async (songInfo: SongInfo) => {
   const functions: FunctionCallee<string[]>[] = [
     {
       name: 'Metal Archives',
       func: metalArchivesSimilarArtists,
       prio: 1,
-      enabled: Config.settings.remotesEnabled.metalArchives,
+      enabled: settings.remotesEnabled.metalArchives,
     },
     {
       name: 'lastfm',
-      func: lastfmSimilarArtists,
+      func: (songInfo: SongInfo) => lastfmSimilarArtists(songInfo, settings.lastfm!.apiKey),
       prio: 2,
-      enabled: Config.settings.remotesEnabled.lastfm,
+      enabled: settings.remotesEnabled.lastfm,
     },
   ];
   const results = await Promise.allSettled(

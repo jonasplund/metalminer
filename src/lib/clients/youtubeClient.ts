@@ -1,13 +1,15 @@
 import { GoogleCustomSearchResult } from '../../types/youtube';
-import { Config } from '../config';
+import { ConfigObject } from '../../types/ConfigObject';
 import { fetchJson } from '../fetcher/fetchJson';
 
 const baseUrl = 'https://www.googleapis.com/customsearch/v1';
 
 export const youtubeClient = {
-  getVideo: async (artist: string, title: string): Promise<GoogleCustomSearchResult> => {
-    const googleApiKey = Config.settings.youtube?.googleApiKey;
-    const customYoutubeSearchEngine = Config.settings.youtube?.customYoutubeSearchEngine;
+  getVideo: async (
+    artist: string,
+    title: string,
+    { googleApiKey, customYoutubeSearchEngine }: NonNullable<ConfigObject['youtube']>
+  ): Promise<GoogleCustomSearchResult> => {
     artist = artist.toLowerCase().replace(/ /g, '+');
     title = title
       .toLowerCase()

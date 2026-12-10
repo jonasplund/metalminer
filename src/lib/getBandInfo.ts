@@ -2,22 +2,22 @@ import { FunctionCallee } from '../types/FunctionCallee';
 import { SongInfo } from '../types/SongInfo';
 import { metalArchivesBandInfo } from './bandInfos/metalArchivesBandInfo';
 import { wikipediaBandInfo } from './bandInfos/wikipediaBandInfo';
-import { Config } from './config';
+import { ConfigObject } from '../types/ConfigObject';
 import { functionCalleeSorter } from './functionCalleeSorter';
 
-export const getBandInfo = () => async (metaInfo: SongInfo) => {
+export const getBandInfo = (settings: ConfigObject) => async (metaInfo: SongInfo) => {
   const functions: FunctionCallee<string>[] = [
     {
       name: 'Wikipedia',
       func: wikipediaBandInfo,
       prio: 1,
-      enabled: Config.settings.remotesEnabled.wikipedia,
+      enabled: settings.remotesEnabled.wikipedia,
     },
     {
       name: 'Metal Archives',
       func: metalArchivesBandInfo,
       prio: 2,
-      enabled: Config.settings.remotesEnabled.metalArchives,
+      enabled: settings.remotesEnabled.metalArchives,
     },
   ];
   const results = await Promise.allSettled(

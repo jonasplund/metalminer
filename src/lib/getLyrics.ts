@@ -1,23 +1,23 @@
 import { FunctionCallee } from '../types/FunctionCallee';
 import { SongInfo } from '../types/SongInfo';
-import { Config } from './config';
+import { ConfigObject } from '../types/ConfigObject';
 import { functionCalleeSorter } from './functionCalleeSorter';
 import { metalArchivesLyrics } from './lyrics/metalArchivesLyrics';
 import { songLyricsLyrics } from './lyrics/songLyricsLyrics';
 
-export const getLyrics = () => async (songInfo: SongInfo) => {
+export const getLyrics = (settings: ConfigObject) => async (songInfo: SongInfo) => {
   const functions: FunctionCallee<string>[] = [
     {
       name: 'Metal Archives',
       func: metalArchivesLyrics,
       prio: 1,
-      enabled: Config.settings.remotesEnabled.metalArchives,
+      enabled: settings.remotesEnabled.metalArchives,
     },
     {
       name: 'Song Lyrics',
       func: songLyricsLyrics,
       prio: 2,
-      enabled: Config.settings.remotesEnabled.songLyrics,
+      enabled: settings.remotesEnabled.songLyrics,
     },
   ];
   const results = await Promise.allSettled(

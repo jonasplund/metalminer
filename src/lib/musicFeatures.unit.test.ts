@@ -61,7 +61,41 @@ test('Last.fm filters weak matches and unnamed artists', async ({ mock }) => {
     },
   }));
 
-  assert.deepEqual(await lastfmSimilarArtists(song), ['Named match']);
+  assert.deepEqual(await lastfmSimilarArtists(song, 'fixture-key'), ['Named match']);
+});
+
+test('MetalMiner instances keep their provider flags and credentials separate', async ({ mock }) => {
+  const search = mock.method(lastfmClient, 'getSimilarArtists', async () => ({
+    similarartists: { artist: [{ name: 'Named match', match: '0.75' }] },
+  }));
+  const remotesEnabled = {
+    google: false,
+    lastfm: true,
+    metalArchives: false,
+    setlistfm: false,
+    songLyrics: false,
+    wikipedia: false,
+    youtube: false,
+  };
+  const firstSettings = { remotesEnabled, lastfm: { apiKey: 'first-fixture-key' } };
+  const first = metalminer(firstSettings);
+  const second = metalminer({ remotesEnabled, lastfm: { apiKey: 'second-fixture-key' } });
+  const disabled = metalminer({ remotesEnabled: { ...remotesEnabled, lastfm: false } });
+
+  firstSettings.lastfm.apiKey = 'updated-fixture-key';
+  remotesEnabled.lastfm = false;
+
+  const results = await Promise.all([
+    first.getSimilarArtists(song),
+    second.getSimilarArtists(song),
+    disabled.getSimilarArtists(song),
+  ]);
+  const expectedMatch = [{ name: 'lastfm', data: ['Named match'] }];
+  assert.deepEqual(results, [expectedMatch, expectedMatch, []]);
+  assert.deepEqual(search.mock.calls.map((call) => call.arguments), [
+    [song.artist, 'first-fixture-key'],
+    [song.artist, 'second-fixture-key'],
+  ]);
 });
 
 test('YouTube extracts the video ID and handles empty search results', async ({ mock }) => {
@@ -74,8 +108,9 @@ test('YouTube extracts the video ID and handles empty search results', async ({ 
     items: [{ link: 'https://www.youtube.com/watch?v=abcdefghijk' }],
   }));
 
-  assert.equal(await youtubeVideo(song), 'abcdefghijk');
-  assert.equal(await youtubeVideo(song), undefined);
+  const settings = { googleApiKey: 'fixture-key', customYoutubeSearchEngine: 'fixture-engine' };
+  assert.equal(await youtubeVideo(song, settings), 'abcdefghijk');
+  assert.equal(await youtubeVideo(song, settings), undefined);
 });
 
 test('getVideo only calls the provider when Google and YouTube are enabled', async ({ mock }) => {
@@ -127,6 +162,8 @@ test('setlist.fm selects the matching artist and skips a show with no setlist', 
     setlist: [{ sets: { set: [] } }, { sets: { set: [{ song: [{ name: 'Enter Sandman' }] }] } }],
   }));
 
-  assert.deepEqual(await setlistfmSetlist(song), ['Enter Sandman']);
-  assert.deepEqual(searchSetlist.mock.calls.map((call) => call.arguments), [['metallica-id']]);
+  assert.deepEqual(await setlistfmSetlist(song, 'fixture-key'), ['Enter Sandman']);
+  assert.deepEqual(searchSetlist.mock.calls.map((call) => call.arguments), [
+    ['metallica-id', 'fixture-key'],
+  ]);
 });
