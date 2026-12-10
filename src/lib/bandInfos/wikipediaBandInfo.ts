@@ -1,6 +1,7 @@
 import { DataFetcher } from '../../types/DataFetcher';
 import { wikipediaClient } from '../clients/wikipediaClient';
 import { parseHtml } from '../parseHtml';
+import { sanitizeHtml } from '../sanitizeHtml';
 
 export const wikipediaBandInfo: DataFetcher<string> = async (songInfo) => {
   if (!songInfo || !songInfo.artist) {
@@ -35,12 +36,10 @@ export const wikipediaBandInfo: DataFetcher<string> = async (songInfo) => {
   wikipediaDom
     .querySelectorAll('.metadata')
     .forEach((metadata) => metadata.parentNode?.removeChild(metadata));
-  wikipediaDom
-    .querySelectorAll('script')
-    .forEach((script) => script.parentNode?.removeChild(script));
-  return wikipediaDom
+  const content = wikipediaDom
     .querySelector('#content')
     ?.innerHTML.replace(/Jump back a section/g, '')
     .replace(/Edit/g, '')
     .trim();
+  return content === undefined ? undefined : sanitizeHtml(content);
 };

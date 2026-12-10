@@ -1,5 +1,6 @@
 import { SongInfo } from '../../types/SongInfo';
 import { lastfmClient } from '../clients/lastfmClient';
+import { ProviderRequestError } from '../fetcher/providerRequestError';
 
 export const lastfmSimilarArtists = async (
   songInfo: SongInfo,
@@ -10,7 +11,10 @@ export const lastfmSimilarArtists = async (
   }
   const response = await lastfmClient.getSimilarArtists(songInfo.artist, apiKey);
   if (response.error) {
-    return;
+    const errorCode = Number(response.error);
+    throw new ProviderRequestError(
+      Number.isInteger(errorCode) ? `Last.fm returned API error ${errorCode}` : 'Last.fm returned an API error'
+    );
   }
   const artists = response.similarartists.artist;
   return artists

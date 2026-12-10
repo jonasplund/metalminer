@@ -1,20 +1,18 @@
 import { MetalArchivesSearchResponse } from '../../types/metalArchives';
+import { fetchJson } from '../fetcher/fetchJson';
+import { fetchString } from '../fetcher/fetchString';
 
 const baseUrl = 'https://www.metal-archives.com';
 
-const fetchMetalArchives = async (url: string): Promise<Pick<Response, 'json' | 'text'>> => {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Metal Archives returned HTTP ${response.status} for ${url}`);
-  }
-  return response;
+const stripTrackPrefix = (input: string): string => input.replace(/^[0-9]{2,3} - /, '');
+
+const searchAlbums = async (album: string, artist: string): Promise<MetalArchivesSearchResponse> => {
+  const query = new URLSearchParams({
+    bandName: artist,
+    releaseTitle: album.replace(/\(.*?\)/gi, ''),
+  });
+  return fetchJson<MetalArchivesSearchResponse>(`${baseUrl}/search/ajax-advanced/searching/albums/?${query}`);
 };
-
-const fetchSearchResults = async (url: string): Promise<MetalArchivesSearchResponse> =>
-  (await fetchMetalArchives(url)).json();
-
-const normalizeQs = (input: string) =>
-  encodeURI(input.replace(/^[0-9]{2,3} - /, '').replace(/ /g, '+'));
 
 export const metalArchivesClient = {
   searchSongs: async (
@@ -22,36 +20,26 @@ export const metalArchivesClient = {
     artist: string,
     album: string
   ): Promise<MetalArchivesSearchResponse> => {
-    // https://www.metal-archives.com/search/advanced/searching/songs?songTitle=%21+%28Foreword%29&bandName=Pain+of+Salvation&releaseTitle=Entropia&lyrics=&genre=
-    const searchUrl = `${baseUrl}/search/ajax-advanced/searching/songs/?songTitle=${normalizeQs(
-      title
-    )}&bandName=${normalizeQs(artist)}&releaseTitle=${normalizeQs(album)}`;
-    return fetchSearchResults(searchUrl);
+    const query = new URLSearchParams({
+      songTitle: stripTrackPrefix(title),
+      bandName: stripTrackPrefix(artist),
+      releaseTitle: stripTrackPrefix(album),
+    });
+    return fetchJson<MetalArchivesSearchResponse>(`${baseUrl}/search/ajax-advanced/searching/songs/?${query}`);
   },
   getLyrics: async (songId: string): Promise<string> => {
     const href = `${baseUrl}/release/ajax-view-lyrics/id/${songId}`;
-    return (await fetchMetalArchives(href)).text();
+    return fetchString(href);
   },
   getSimilarArtists: async (
     artist: string,
     album: string
-  ): Promise<MetalArchivesSearchResponse> => {
-    artist = artist.replace(/ /gi, '+');
-    album = album.replace(/\(.*?\)/gi, '').replace(/ /gi, '+');
-    const url = `${baseUrl}/search/ajax-advanced/searching/albums/?bandName=${artist}&releaseTitle=${album}`;
-    return fetchSearchResults(url);
-  },
-  searchAlbums: async (album: string, artist: string): Promise<MetalArchivesSearchResponse> => {
-    var uri = `${baseUrl}/search/ajax-advanced/searching/albums/?bandName=${artist.replace(
-      / /gi,
-      '+'
-    )}&releaseTitle=${album.replace(/\(.*?\)/gi, '').replace(/ /gi, '+')}`;
-    return fetchSearchResults(uri);
-  },
+  ): Promise<MetalArchivesSearchResponse> => searchAlbums(album, artist),
+  searchAlbums,
   getBandInfo: async (bandId: string): Promise<string> => {
     const readMoreUrl = `${baseUrl}/band/read-more/id/${bandId}`;
-    return (await fetchMetalArchives(readMoreUrl)).text();
+    return fetchString(readMoreUrl);
   },
   getRecommendations: async (bandId: string): Promise<string> =>
-    (await fetchMetalArchives(`${baseUrl}/band/ajax-recommendations/id/${bandId}`)).text(),
+    fetchString(`${baseUrl}/band/ajax-recommendations/id/${bandId}`),
 };

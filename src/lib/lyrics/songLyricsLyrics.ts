@@ -1,6 +1,7 @@
 import { SongInfo } from '../../types/SongInfo';
 import { DataFetcher } from '../../types/DataFetcher';
 import { parseHtml } from '../parseHtml';
+import { sanitizeHtml } from '../sanitizeHtml';
 import { songLyricsClient } from '../clients/songLyricsClient';
 
 export const songLyricsLyrics: DataFetcher<string> = async (songInfo: SongInfo) => {
@@ -21,6 +22,6 @@ export const songLyricsLyrics: DataFetcher<string> = async (songInfo: SongInfo) 
     songLyricsDiv.textContent &&
     !songLyricsDiv.textContent.includes('Sorry, we have no')
   ) {
-    return songLyricsDiv.innerHTML;
+    return sanitizeHtml(songLyricsDiv.innerHTML);
   }
 };

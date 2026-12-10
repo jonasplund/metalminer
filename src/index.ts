@@ -6,9 +6,12 @@ import { getSimilarArtists } from './lib/getSimilarArtists';
 import { getVideo } from './lib/getVideo';
 import { ConfigObject } from './types/ConfigObject';
 
+export type { ProviderFailure } from './types/ConfigObject';
+
 export const metalminer = (settings: ConfigObject) => {
   validateConfig(settings);
   const instanceSettings: ConfigObject = {
+    onProviderError: settings.onProviderError,
     remotesEnabled: { ...settings.remotesEnabled },
     lastfm: settings.lastfm && { ...settings.lastfm },
     setlistfm: settings.setlistfm && { ...settings.setlistfm },

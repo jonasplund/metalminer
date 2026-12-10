@@ -3,7 +3,7 @@ import { SongInfo } from '../types/SongInfo';
 import { metalArchivesBandInfo } from './bandInfos/metalArchivesBandInfo';
 import { wikipediaBandInfo } from './bandInfos/wikipediaBandInfo';
 import { ConfigObject } from '../types/ConfigObject';
-import { functionCalleeSorter } from './functionCalleeSorter';
+import { runProviders } from './runProviders';
 
 export const getBandInfo = (settings: ConfigObject) => async (metaInfo: SongInfo) => {
   const functions: FunctionCallee<string>[] = [
@@ -20,14 +20,5 @@ export const getBandInfo = (settings: ConfigObject) => async (metaInfo: SongInfo
       enabled: settings.remotesEnabled.metalArchives,
     },
   ];
-  const results = await Promise.allSettled(
-    functions
-      .filter((fn) => fn.enabled)
-      .map(async (fn) => ({ ...fn, data: await fn.func(metaInfo) }))
-  );
-  const resultValues = results
-    .filter((result) => result.status === 'fulfilled')
-    .map((result) => (result as PromiseFulfilledResult<FunctionCallee<string>>).value);
-  resultValues.sort(functionCalleeSorter);
-  return resultValues.map(({ name, data }) => ({ name, data }));
+  return runProviders(functions, metaInfo, settings.onProviderError);
 };

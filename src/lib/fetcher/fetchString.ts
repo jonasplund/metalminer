@@ -1,4 +1,4 @@
-export const fetchString = async (url: string, options?: RequestInit): Promise<string> => {
-  const response = await fetch(url, options);
-  return response.text();
-};
+import { fetchBody } from './fetchBody';
+
+export const fetchString = (url: string, options?: RequestInit): Promise<string> =>
+  fetchBody(url, (response) => response.text(), 'text', options);

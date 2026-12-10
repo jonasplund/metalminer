@@ -23,5 +23,5 @@ export interface LastfmSimilarartists {
 
 export interface LastfmSimilarArtistsResponse {
   similarartists: LastfmSimilarartists;
-  error?: string;
+  error?: number | string;
 }

@@ -24,6 +24,7 @@
     "prepack": "npm run build"
   },
   "dependencies": {
+    "dompurify": "^3.5.1",
     "jsdom": "^31.1.0"
   },
   "devDependencies": {

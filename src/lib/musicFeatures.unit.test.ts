@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { metalminer } from '../index';
+import { metalminer, ProviderFailure } from '../index';
 import { SongInfo } from '../types/SongInfo';
 import { lastfmClient } from './clients/lastfmClient';
 import { metalArchivesClient } from './clients/metalArchivesClient';
@@ -15,6 +15,37 @@ import { metalArchivesSimilarArtists } from './similarArtists/metalArchivesSimil
 import { youtubeVideo } from './videos/youtubeVideo';
 
 const song: SongInfo = { artist: 'Metallica', album: 'Metallica', title: 'Enter Sandman' };
+
+test('reports provider failures without discarding results from other providers', async ({ mock }) => {
+  const failures: ProviderFailure[] = [];
+  mock.method(globalThis, 'fetch', async (url: string): Promise<Response> =>
+    new URL(url).hostname === 'www.metal-archives.com'
+      ? new Response('body with fixture-key', { status: 503 })
+      : new Response('<div id="songLyricsDiv"><p>First line<br>Second line</p></div>')
+  );
+  const miner = metalminer({
+    remotesEnabled: {
+      google: false,
+      lastfm: false,
+      metalArchives: true,
+      setlistfm: false,
+      songLyrics: true,
+      wikipedia: false,
+      youtube: false,
+    },
+    onProviderError: async (failure) => {
+      failures.push(failure);
+      throw new Error('test reporter failure');
+    },
+  });
+
+  assert.deepEqual(await miner.getLyrics(song), [
+    { name: 'Song Lyrics', data: '<p>First line<br>Second line</p>' },
+  ]);
+  assert.deepEqual(failures, [
+    { provider: 'Metal Archives', message: 'www.metal-archives.com returned HTTP 503' },
+  ]);
+});
 
 test('Metal Archives lyrics fetches the track ID and handles unavailable lyrics', async ({ mock }) => {
   mock.method(metalArchivesClient, 'searchSongs', async () => ({
@@ -34,6 +65,21 @@ test('SongLyrics ignores its no-lyrics placeholder', async ({ mock }) => {
   );
 
   assert.equal(await songLyricsLyrics(song), undefined);
+});
+
+test('both lyrics providers preserve line breaks and remove active markup', async ({ mock }) => {
+  const fragment = '<p onclick="untrusted">First line<br>Second line</p><svg><title>untrusted</title></svg>';
+  mock.method(metalArchivesClient, 'searchSongs', async () => ({
+    error: '',
+    iTotalDisplayRecords: 1,
+    aaData: [['', '', '', '', '<a id="lyricsLink_42">Lyrics</a>']],
+  }));
+  mock.method(metalArchivesClient, 'getLyrics', async () => fragment);
+  mock.method(songLyricsClient, 'getLyricsHtml', async () => `<div id="songLyricsDiv">${fragment}</div>`);
+
+  const expected = '<p>First line<br>Second line</p>';
+  assert.equal(await metalArchivesLyrics(song), expected);
+  assert.equal(await songLyricsLyrics(song), expected);
 });
 
 test('Metal Archives recommendations use the band ID and decode names', async ({ mock }) => {
@@ -157,7 +203,7 @@ test('getVideo only calls the provider when Google and YouTube are enabled', asy
   assert.equal(getVideo.mock.callCount(), 1);
 });
 
-test('setlist.fm selects the matching artist and skips a show with no setlist', async ({ mock }) => {
+test('setlist.fm skips empty shows and returns the songs from every set', async ({ mock }) => {
   mock.method(setlistfmClient, 'searchArtists', async () => ({
     artist: [
       { name: 'Different artist', mbid: 'different-id' },
@@ -165,10 +211,13 @@ test('setlist.fm selects the matching artist and skips a show with no setlist', 
     ],
   }));
   const searchSetlist = mock.method(setlistfmClient, 'searchSetlist', async () => ({
-    setlist: [{ sets: { set: [] } }, { sets: { set: [{ song: [{ name: 'Enter Sandman' }] }] } }],
+    setlist: [
+      { sets: { set: [{ song: [] }] } },
+      { sets: { set: [{ song: [{ name: 'Enter Sandman' }] }, { song: [{ name: 'Encore' }] }] } },
+    ],
   }));
 
-  assert.deepEqual(await setlistfmSetlist(song, 'fixture-key'), ['Enter Sandman']);
+  assert.deepEqual(await setlistfmSetlist(song, 'fixture-key'), ['Enter Sandman', 'Encore']);
   assert.deepEqual(searchSetlist.mock.calls.map((call) => call.arguments), [
     ['metallica-id', 'fixture-key'],
   ]);

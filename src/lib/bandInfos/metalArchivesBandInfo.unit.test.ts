@@ -13,7 +13,9 @@ test('uses the band ID from the Metal Archives album search to fetch band info',
       ['<a href="https://www.metal-archives.com/bands/Pain_of_Salvation/371" >Pain of Salvation</a>'],
     ],
   }));
-  const getBandInfo = mock.method(metalArchivesClient, 'getBandInfo', async () => 'Band biography');
+  const getBandInfo = mock.method(metalArchivesClient, 'getBandInfo', async () =>
+    '<p style="color: red">Band <strong>biography</strong></p><script>untrusted</script>'
+  );
 
   const bandInfo = await metalArchivesBandInfo({
     artist: 'Pain of Salvation',
@@ -25,5 +27,5 @@ test('uses the band ID from the Metal Archives album search to fetch band info',
     ['Entropia', 'Pain of Salvation'],
   ]);
   assert.deepEqual(getBandInfo.mock.calls.map((call) => call.arguments), [['371']]);
-  assert.equal(bandInfo, 'Band biography');
+  assert.equal(bandInfo, '<p>Band <strong>biography</strong></p>');
 });

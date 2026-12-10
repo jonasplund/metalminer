@@ -1,4 +1,10 @@
+export interface ProviderFailure {
+  provider: string;
+  message: string;
+}
+
 export interface ConfigObject {
+  onProviderError?: (failure: ProviderFailure) => void | Promise<void>;
   remotesEnabled: {
     google: boolean;
     lastfm: boolean;

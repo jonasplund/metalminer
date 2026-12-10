@@ -26,9 +26,9 @@ export const setlistfmSetlist = async (
   if (!searchSetlistResponse.setlist) {
     return;
   }
-  const setlist = searchSetlistResponse.setlist.find((x) => x.sets?.set?.find((y) => y.song));
+  const setlist = searchSetlistResponse.setlist.find((x) => x.sets?.set?.some((y) => y.song?.length));
   if (!setlist) {
     return;
   }
-  return setlist.sets.set.find((x) => x.song?.length)?.song.map((song) => song.name);
+  return setlist.sets.set.flatMap((set) => (set.song ?? []).map((song) => song.name));
 };

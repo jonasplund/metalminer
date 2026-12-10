@@ -13,22 +13,30 @@ Requires Node.js 22.22.2 or newer in the 22.x line, 24.15.0 or newer in the 24.x
 - `npm test` runs unit tests with mocked upstream responses and needs no network access.
 - `npm run test:integration` runs live band-info, lyrics, and similar-artist tests against public providers.
 
-To also run live tests for providers that require credentials, set
-`METALMINER_LIVE_AUTH=1` and supply the environment variables for the providers you want to test.
-The tests skip providers whose required variables are missing.
+### Integration tests that require API keys
 
-| Provider | Environment variables |
-| --- | --- |
-| Last.fm | `METALMINER_LASTFM_API_KEY` |
-| YouTube Data API v3 | `METALMINER_GOOGLE_API_KEY` |
-| setlist.fm | `METALMINER_SETLISTFM_API_KEY` |
+Set `METALMINER_LIVE_AUTH` to `1` and supply the relevant variables in the same terminal
+session. The suite reads keys from environment variables and skips each provider whose key is missing.
+
+| Provider | Environment variable | Requirements |
+| --- | --- | --- |
+| YouTube | `METALMINER_GOOGLE_API_KEY` | Enable YouTube Data API v3 in the Google Cloud project that owns the key. If the key has API restrictions, allow YouTube Data API v3. If it has IP restrictions, allow the public outbound IP of the machine running the test. Website-restricted keys are for browser calls. [Google Cloud key restrictions](https://docs.cloud.google.com/api-keys/docs/add-restrictions-api-keys) |
+| Last.fm | `METALMINER_LASTFM_API_KEY` | The account that owns the key needs Last.fm Pro for similar-artist lookups. [Last.fm API policy update](https://www.reddit.com/r/lastfm/comments/1y5yhq8/api_update_pro_will_not_be_required_to_use/) |
+| setlist.fm | `METALMINER_SETLISTFM_API_KEY` | Use an active key for an approved application. If the key shows **Inactive**, request reactivation. [setlist.fm API settings](https://www.setlist.fm/settings/api) |
+
+For example, to run the public tests and the YouTube test in PowerShell:
+
+```powershell
+$env:METALMINER_LIVE_AUTH = '1'
+$env:METALMINER_GOOGLE_API_KEY = Read-Host -MaskInput 'Google API key'
+npm run test:integration
+```
 
 ## Example usage
 
 ```typescript
 import { metalminer } from 'metalminer';
 
-// To see which properties are necessary in songInfo, see below
 const songInfo = {
   title: 'Song Title',
   artist: 'Band name',
@@ -63,79 +71,41 @@ const lyrics = await metalminer(config).getLyrics(songInfo);
 
 ```typescript
 interface SongInfo {
-  title?: string;
-  artist?: string;
-  album?: string;
+  title: string;
+  artist: string;
+  album: string;
 }
 
 interface ResultObject<T> {
-  x: T;
+  name: string;
+  data: T | undefined;
 }
 ```
 
 ## Methods
 
-### metalminer.getLyrics(songInfo: SongInfo): Promise<ResultObject<string>>
+Call these methods on the instance returned by `metalminer(config)`. Each takes a
+`SongInfo` object and returns a promise of an array of provider results. Disabled
+providers and providers whose requests fail are omitted. A provider can return an
+entry with `data: undefined` when it finds no match.
 
-Currently supported sites:
+Each HTTP request has a 10-second deadline, including the response body. To report
+failures, pass an optional `onProviderError({ provider, message })` callback to
+`metalminer(config)`. The callback receives a message without request queries,
+credentials, or raw response bodies. Successful results are returned even when
+another provider fails, and any promise returned by the callback is not awaited.
 
-- metal-archives.com
-- songlyrics.com
+| Method | Return type | Providers | Result data |
+| --- | --- | --- | --- |
+| `getLyrics(songInfo)` | `Promise<ResultObject<string>[]>` | Metal Archives, SongLyrics | Sanitized lyrics HTML |
+| `getBandInfo(songInfo)` | `Promise<ResultObject<string>[]>` | Wikipedia, Metal Archives | Sanitized biography HTML |
+| `getSimilarArtists(songInfo)` | `Promise<ResultObject<string[]>[]>` | Metal Archives, Last.fm | Artist names |
+| `getVideo(songInfo)` | `Promise<ResultObject<string>[]>` | YouTube | YouTube video ID |
+| `getSetlist(songInfo)` | `Promise<ResultObject<string[]>[]>` | setlist.fm | Song titles from the most recent show with a populated setlist in the provider response |
 
-**Arguments**
-
-- songInfo - Required properties: `title`, `artist` and `album`.
-
-**Return value**
-
--
-
-### metalminer.getBandInfo(songInfo: SongInfo): Promise<ResultObject<string>>
-
-Currently supported sites:
-
-- wikipedia.org
-- metal-archives.com
-
-**Arguments**
-
-- songInfo - Required properties: `artist` and `album`. album can be set to any album made by the artist and is used to filter the results.
-
-### metalminer.getSimilarArtists(songInfo: SongInfo): Promise<ResultObject<string>>
-
-Currently supported sites:
-
-- metal-archives.com
-- last.fm
-
-**Arguments**
-
-- songInfo - Required properties: `artist` and `album`
-
-### metalminer.getVideo(songInfo: SongInfo): Promise<ResultObject<string>>
+### YouTube setup
 
 Enable [YouTube Data API v3](https://developers.google.com/youtube/v3/getting-started) in your
 Google Cloud project and set `youtube.googleApiKey` in the configuration passed to `metalminer()`.
 The Google and YouTube provider flags must both be enabled. When upgrading to 3.0.0, remove
 `youtube.customYoutubeSearchEngine` from your configuration.
-
-Currently supported sites:
-
-- youtube.com
-
-**Arguments**
-
-- songInfo - Required properties: `artist` and `title`
-
-### metalminer.getSetlist(songInfo: SongInfo): Promise<ResultObject<string>>
-
-Currently supported sites:
-
-- last.fm
-
-**Arguments**
-
-- songInfo - An object containing the property `artist`
-
-**Return value**
-an array of song titles from the band's latest concert.

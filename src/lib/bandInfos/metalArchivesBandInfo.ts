@@ -1,5 +1,6 @@
 import { DataFetcher } from '../../types/DataFetcher';
 import { metalArchivesClient } from '../clients/metalArchivesClient';
+import { sanitizeHtml } from '../sanitizeHtml';
 
 export const metalArchivesBandInfo: DataFetcher<string> = async (songInfo) => {
   // http://www.metal-archives.com/band/read-more/id/32922
@@ -21,5 +22,5 @@ export const metalArchivesBandInfo: DataFetcher<string> = async (songInfo) => {
     return;
   }
   const bandInfo = await metalArchivesClient.getBandInfo(bandId);
-  return bandInfo ? bandInfo : undefined;
+  return bandInfo ? sanitizeHtml(bandInfo) : undefined;
 };
