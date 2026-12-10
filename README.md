@@ -4,12 +4,17 @@ A node module to extract music related info from various sources.
 
 ## Install
 
-`yarn add metalminer`
+`npm install metalminer`
+
+## Testing
+
+- `npm test` runs unit tests with mocked upstream responses and needs no network access.
+- `npm run test:integration` runs the live band-info tests against Metal Archives and Wikipedia.
 
 ## Example usage
 
 ```typescript
-import metalminer from 'metalminer';
+import { metalminer } from 'metalminer';
 
 // To see which properties are necessary in songInfo, see below
 const songInfo = {

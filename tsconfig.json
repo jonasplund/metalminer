@@ -7,8 +7,10 @@
     "strict": true,
     "resolveJsonModule": true,
     "noImplicitAny": true,
+    "rootDir": "./src",
     "outDir": "./dist",
     "declaration": true
   },
   "include": ["./src/**/*"],
+  "exclude": ["**/settings.local.*"]
 }

@@ -1,22 +1,18 @@
-import { JSDOM } from 'jsdom';
 import { DataFetcher } from '../../types/DataFetcher';
-import { googleClient } from '../clients/googleClient';
 import { wikipediaClient } from '../clients/wikipediaClient';
+import { parseHtml } from '../parseHtml';
 
 export const wikipediaBandInfo: DataFetcher<string> = async (songInfo) => {
   if (!songInfo || !songInfo.artist) {
     return;
   }
-  const googleBody = await googleClient.searchBandWikipediaHtml(songInfo.artist);
-  const googleDom = new JSDOM(googleBody).window.document;
-  const googleLink = (googleDom.querySelector('body h3') as HTMLHeadingElement)
-    .parentNode as HTMLAnchorElement;
+  const pageUrl = await wikipediaClient.searchBandPageUrl(songInfo.artist);
 
-  if (!googleLink?.href) {
+  if (!pageUrl) {
     return;
   }
-  const wikipediaBody = await wikipediaClient.getBandInfoPageHtml(googleLink.href);
-  const wikipediaDom = new JSDOM(wikipediaBody).window.document;
+  const wikipediaBody = await wikipediaClient.getBandInfoPageHtml(pageUrl);
+  const wikipediaDom = parseHtml(wikipediaBody);
 
   if (
     !wikipediaDom

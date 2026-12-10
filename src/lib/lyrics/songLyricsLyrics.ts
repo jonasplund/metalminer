@@ -1,6 +1,6 @@
 import { SongInfo } from '../../types/SongInfo';
 import { DataFetcher } from '../../types/DataFetcher';
-import { JSDOM } from 'jsdom';
+import { parseHtml } from '../parseHtml';
 import { songLyricsClient } from '../clients/songLyricsClient';
 
 export const songLyricsLyrics: DataFetcher<string> = async (songInfo: SongInfo) => {
@@ -9,7 +9,7 @@ export const songLyricsLyrics: DataFetcher<string> = async (songInfo: SongInfo) 
   }
   const html = await songLyricsClient.getLyricsHtml(songInfo.artist, songInfo.title);
 
-  const dom = new JSDOM(html).window.document;
+  const dom = parseHtml(html);
 
   Array.from(dom.getElementsByClassName('script')).map((script) =>
     script.parentNode?.removeChild(script)

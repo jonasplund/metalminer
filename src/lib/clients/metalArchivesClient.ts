@@ -1,8 +1,18 @@
+import nodeFetch from 'node-fetch';
 import { MetalArchivesSearchResponse } from '../../types/metalArchives';
-import { fetchJson } from '../fetcher/fetchJson';
-import { fetchString } from '../fetcher/fetchString';
 
-const baseUrl = 'http://www.metal-archives.com';
+const baseUrl = 'https://www.metal-archives.com';
+
+const fetchMetalArchives = async (url: string): Promise<Pick<Response, 'json' | 'text'>> => {
+  const response = await (globalThis.fetch ?? nodeFetch)(url);
+  if (!response.ok) {
+    throw new Error(`Metal Archives returned HTTP ${response.status} for ${url}`);
+  }
+  return response;
+};
+
+const fetchSearchResults = async (url: string): Promise<MetalArchivesSearchResponse> =>
+  (await fetchMetalArchives(url)).json();
 
 const normalizeQs = (input: string) =>
   encodeURI(input.replace(/^[0-9]{2,3} - /, '').replace(/ /g, '+'));
@@ -17,11 +27,11 @@ export const metalArchivesClient = {
     const searchUrl = `${baseUrl}/search/ajax-advanced/searching/songs/?songTitle=${normalizeQs(
       title
     )}&bandName=${normalizeQs(artist)}&releaseTitle=${normalizeQs(album)}`;
-    return fetchJson<MetalArchivesSearchResponse>(searchUrl);
+    return fetchSearchResults(searchUrl);
   },
   getLyrics: async (songId: string): Promise<string> => {
     const href = `${baseUrl}/release/ajax-view-lyrics/id/${songId}`;
-    return fetchString(href);
+    return (await fetchMetalArchives(href)).text();
   },
   getSimilarArtists: async (
     artist: string,
@@ -30,17 +40,17 @@ export const metalArchivesClient = {
     artist = artist.replace(/ /gi, '+');
     album = album.replace(/\(.*?\)/gi, '').replace(/ /gi, '+');
     const url = `${baseUrl}/search/ajax-advanced/searching/albums/?bandName=${artist}&releaseTitle=${album}`;
-    return fetchJson<MetalArchivesSearchResponse>(url);
+    return fetchSearchResults(url);
   },
   searchAlbums: async (album: string, artist: string): Promise<MetalArchivesSearchResponse> => {
     var uri = `${baseUrl}/search/ajax-advanced/searching/albums/?bandName=${artist.replace(
       / /gi,
       '+'
     )}&releaseTitle=${album.replace(/\(.*?\)/gi, '').replace(/ /gi, '+')}`;
-    return fetchJson<MetalArchivesSearchResponse>(uri);
+    return fetchSearchResults(uri);
   },
   getBandInfo: async (bandId: string): Promise<string> => {
     const readMoreUrl = `${baseUrl}/band/read-more/id/${bandId}`;
-    return fetchString(readMoreUrl);
+    return (await fetchMetalArchives(readMoreUrl)).text();
   },
 };
