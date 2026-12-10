@@ -14,7 +14,9 @@ export const getVideo = () => async (songInfo: SongInfo) => {
     },
   ];
   const results = await Promise.allSettled(
-    functions.map(async (fn) => ({ ...fn, data: await fn.func(songInfo) }))
+    functions
+      .filter((fn) => fn.enabled)
+      .map(async (fn) => ({ ...fn, data: await fn.func(songInfo) }))
   );
   const resultValues = results
     .filter((result) => result.status === 'fulfilled')

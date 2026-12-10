@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { metalminer } from '../index';
 import { SongInfo } from '../types/SongInfo';
 import { lastfmClient } from './clients/lastfmClient';
 import { metalArchivesClient } from './clients/metalArchivesClient';
@@ -75,6 +76,44 @@ test('YouTube extracts the video ID and handles empty search results', async ({ 
 
   assert.equal(await youtubeVideo(song), 'abcdefghijk');
   assert.equal(await youtubeVideo(song), undefined);
+});
+
+test('getVideo only calls the provider when Google and YouTube are enabled', async ({ mock }) => {
+  const getVideo = mock.method(youtubeClient, 'getVideo', async () => ({
+    items: [{ link: 'https://www.youtube.com/watch?v=abcdefghijk' }],
+  }));
+  const settings = {
+    remotesEnabled: {
+      google: false,
+      lastfm: false,
+      metalArchives: false,
+      setlistfm: false,
+      songLyrics: false,
+      wikipedia: false,
+      youtube: false,
+    },
+    youtube: { googleApiKey: 'fixture-key', customYoutubeSearchEngine: 'fixture-engine' },
+  };
+
+  const googleOnly = metalminer({
+    ...settings,
+    remotesEnabled: { ...settings.remotesEnabled, google: true },
+  });
+  assert.deepEqual(await googleOnly.getVideo(song), []);
+
+  const youtubeOnly = metalminer({
+    ...settings,
+    remotesEnabled: { ...settings.remotesEnabled, youtube: true },
+  });
+  assert.deepEqual(await youtubeOnly.getVideo(song), []);
+  assert.equal(getVideo.mock.callCount(), 0);
+
+  const bothEnabled = metalminer({
+    ...settings,
+    remotesEnabled: { ...settings.remotesEnabled, google: true, youtube: true },
+  });
+  assert.deepEqual(await bothEnabled.getVideo(song), [{ name: 'Youtube', data: 'abcdefghijk' }]);
+  assert.equal(getVideo.mock.callCount(), 1);
 });
 
 test('setlist.fm selects the matching artist and skips a show with no setlist', async ({ mock }) => {

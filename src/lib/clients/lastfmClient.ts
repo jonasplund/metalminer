@@ -2,7 +2,7 @@ import { LastfmSimilarArtistsResponse } from '../../types/lastfm';
 import { Config } from '../config';
 import { fetchJson } from '../fetcher/fetchJson';
 
-const baseUrl = 'http://ws.audioscrobbler.com/2.0';
+const baseUrl = 'https://ws.audioscrobbler.com/2.0';
 
 export const lastfmClient = {
   getSimilarArtists: async (artist: string): Promise<LastfmSimilarArtistsResponse> => {
