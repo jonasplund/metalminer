@@ -13,7 +13,7 @@ test('follows the Wikipedia search result and extracts the biography', async ({ 
     wikipediaClient,
     'getBandInfoPageHtml',
     async () =>
-      '<h1>Pain of Salvation</h1><main id="content"><p>Band <a href="https://example.test/">biography</a></p><iframe></iframe></main>'
+      '<h1>Pain of Salvation</h1><main id="content"><p>Band <a href="/wiki/Entropia_(album)">biography</a> <a href="#History">history</a></p><iframe></iframe></main>'
   );
 
   const bandInfo = await wikipediaBandInfo({
@@ -24,7 +24,10 @@ test('follows the Wikipedia search result and extracts the biography', async ({ 
 
   assert.deepEqual(search.mock.calls.map((call) => call.arguments), [['Pain of Salvation']]);
   assert.deepEqual(getPage.mock.calls.map((call) => call.arguments), [[url]]);
-  assert.equal(bandInfo, '<p>Band <a href="https://example.test/">biography</a></p>');
+  assert.equal(
+    bandInfo,
+    '<p>Band <a href="https://en.wikipedia.org/wiki/Entropia_(album)">biography</a> <a href="https://en.wikipedia.org/wiki/Pain_of_Salvation#History">history</a></p>'
+  );
 });
 
 test('returns no biography when Wikipedia has no search result', async ({ mock }) => {

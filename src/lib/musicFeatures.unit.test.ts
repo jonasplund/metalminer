@@ -7,6 +7,7 @@ import { metalArchivesClient } from './clients/metalArchivesClient';
 import { setlistfmClient } from './clients/setlistfmClient';
 import { songLyricsClient } from './clients/songLyricsClient';
 import { youtubeClient } from './clients/youtubeClient';
+import { ProviderRequestError } from './fetcher/providerRequestError';
 import { metalArchivesLyrics } from './lyrics/metalArchivesLyrics';
 import { songLyricsLyrics } from './lyrics/songLyricsLyrics';
 import { runProviders } from './runProviders';
@@ -146,6 +147,30 @@ test('Metal Archives makes no lyrics request when the matching row has no valid 
   assert.equal(getLyrics.mock.callCount(), 0);
 });
 
+test('Metal Archives tries another lyrics link after 404 or 410 and reports other failures', async ({ mock }) => {
+  mock.method(metalArchivesClient, 'searchSongs', async () => ({
+    iTotalDisplayRecords: 3,
+    aaData: ['10', '20', '30'].map((id) => [
+      song.artist, song.album, 'Full-length', song.title, `<a id="lyricsLink_${id}">Lyrics</a>`,
+    ]),
+  }));
+  const getLyrics = mock.method(metalArchivesClient, 'getLyrics', async (id: string): Promise<string> => {
+    if (id === '10' || id === '20') {
+      throw new ProviderRequestError('Lyrics link is gone', id === '10' ? 404 : 410);
+    }
+    return 'Available lyrics';
+  });
+
+  assert.equal(await metalArchivesLyrics(song), 'Available lyrics');
+  assert.deepEqual(getLyrics.mock.calls.map((call) => call.arguments), [['10'], ['20'], ['30']]);
+
+  getLyrics.mock.mockImplementationOnce(async () => {
+    throw new ProviderRequestError('Access denied', 403);
+  });
+  await assert.rejects(metalArchivesLyrics(song), { message: 'Access denied', status: 403 });
+  assert.equal(getLyrics.mock.callCount(), 4);
+});
+
 test('both lyrics providers preserve line breaks and remove active markup', async ({ mock }) => {
   const fragment = '<p onclick="untrusted">First line<br>Second line</p><svg><title>untrusted</title></svg>';
   mock.method(metalArchivesClient, 'searchSongs', async () => ({
@@ -165,13 +190,16 @@ test('Metal Archives recommendations use the band ID and decode names', async ({
   mock.method(metalArchivesClient, 'searchAlbums', async () => ({
     error: '',
     iTotalDisplayRecords: 1,
-    aaData: [["<a href='/bands/Metallica/125'>Metallica</a>"]],
+    aaData: [
+      ["<a href='/bands/Metallica_Tribute/42'>Metallica Tribute</a>", 'Metallica'],
+      ["<a href='/bands/Metallica/125'>Metallica</a>", 'Metallica'],
+    ],
   }));
   const getRecommendations = mock.method(metalArchivesClient, 'getRecommendations', async () =>
     '<a href="/bands/Some_B%C3%A4nd/42">Some Bänd</a>'
   );
 
-  assert.deepEqual(await metalArchivesSimilarArtists(song), ['Some Bänd']);
+  assert.deepEqual(await metalArchivesSimilarArtists({ ...song, album: 'Metallica (Remastered)' }), ['Some Bänd']);
   assert.deepEqual(getRecommendations.mock.calls.map((call) => call.arguments), [['125']]);
 });
 

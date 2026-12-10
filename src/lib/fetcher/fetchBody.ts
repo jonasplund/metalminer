@@ -20,7 +20,7 @@ export const fetchBody = async <T>(
       const body: unknown = await response.json().catch(() => undefined);
       const reason = getApiErrorReason(hostname, body);
       const status = `${hostname} returned HTTP ${response.status}`;
-      throw new ProviderRequestError(reason ? `${status} (${reason})` : status);
+      throw new ProviderRequestError(reason ? `${status} (${reason})` : status, response.status);
     }
     return await readBody(response).catch(() => {
       throw new ProviderRequestError(

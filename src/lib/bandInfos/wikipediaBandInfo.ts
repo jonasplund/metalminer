@@ -49,5 +49,12 @@ export const wikipediaBandInfo: DataFetcher<string> = async (songInfo) => {
     }
   });
 
+  content.querySelectorAll('a[href]').forEach((link) => {
+    const href = link.getAttribute('href');
+    if (href && URL.canParse(href, article.url)) {
+      link.setAttribute('href', new URL(href, article.url).href);
+    }
+  });
+
   return sanitizeHtml(content.innerHTML.trim());
 };

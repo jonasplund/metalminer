@@ -9,7 +9,7 @@ test('JSON fetch reports HTTP failures without including the URL query or body',
   mock.method(globalThis, 'fetch', async (): Promise<Response> =>
     new Response('body with fixture-key', { status: 403 })
   );
-  await assert.rejects(fetchJson(url), { message: 'example.test returned HTTP 403' });
+  await assert.rejects(fetchJson(url), { message: 'example.test returned HTTP 403', status: 403 });
 });
 
 test('JSON fetch reports malformed responses without including their contents', async ({ mock }) => {

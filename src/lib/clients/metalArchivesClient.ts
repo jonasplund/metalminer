@@ -8,12 +8,13 @@ const baseUrl = 'https://www.metal-archives.com';
 
 export const stripTrackPrefix = (input: string): string => input.replace(/^[0-9]{2,3} - /, '');
 
-export const getMetalArchivesBandId = (markup: string | undefined): string | undefined => {
-  if (!markup) {
-    return;
-  }
+const stripAlbumEdition = (album: string): string => album.replace(/\(.*?\)/g, '').trim();
 
-  for (const anchor of parseHtml(markup).querySelectorAll('a[href]')) {
+const normalizeLabel = (label: string): string =>
+  label.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+
+const getBandId = (artistCell: DocumentFragment): string | undefined => {
+  for (const anchor of artistCell.querySelectorAll('a[href]')) {
     const href = anchor.getAttribute('href');
     if (!href || !URL.canParse(href, baseUrl)) {
       continue;
@@ -32,6 +33,47 @@ export const getMetalArchivesBandId = (markup: string | undefined): string | und
   }
 };
 
+export const findMetalArchivesBandId = (
+  rows: string[][] | undefined,
+  artist: string,
+  album: string
+): string | undefined => {
+  if (!rows?.length) {
+    return;
+  }
+
+  const expectedArtist = normalizeLabel(artist);
+  const expectedAlbum = normalizeLabel(album);
+  const baseAlbum = normalizeLabel(stripAlbumEdition(album));
+  const cell = parseHtml('').createElement('template');
+  let baseBandId: string | undefined;
+
+  for (const [artistMarkup, albumMarkup] of rows) {
+    if (!artistMarkup || !albumMarkup) {
+      continue;
+    }
+
+    cell.innerHTML = albumMarkup;
+    const release = normalizeLabel(cell.content.textContent ?? '');
+    if (release !== expectedAlbum && release !== baseAlbum) {
+      continue;
+    }
+
+    cell.innerHTML = artistMarkup;
+    if (normalizeLabel(cell.content.textContent ?? '') !== expectedArtist) {
+      continue;
+    }
+
+    const bandId = getBandId(cell.content);
+    if (bandId && release === expectedAlbum) {
+      return bandId;
+    }
+    baseBandId ??= bandId;
+  }
+
+  return baseBandId;
+};
+
 const search = async (
   category: 'albums' | 'songs',
   query: URLSearchParams
@@ -47,7 +89,7 @@ const search = async (
 const searchAlbums = async (album: string, artist: string): Promise<MetalArchivesSearchResponse> => {
   const query = new URLSearchParams({
     bandName: artist,
-    releaseTitle: album.replace(/\(.*?\)/gi, ''),
+    releaseTitle: stripAlbumEdition(album),
   });
   return search('albums', query);
 };

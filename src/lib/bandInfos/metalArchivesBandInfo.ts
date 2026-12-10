@@ -1,5 +1,5 @@
 import { DataFetcher } from '../../types/DataFetcher';
-import { getMetalArchivesBandId, metalArchivesClient } from '../clients/metalArchivesClient';
+import { findMetalArchivesBandId, metalArchivesClient } from '../clients/metalArchivesClient';
 import { sanitizeHtml } from '../sanitizeHtml';
 
 export const metalArchivesBandInfo: DataFetcher<string> = async (songInfo) => {
@@ -7,7 +7,7 @@ export const metalArchivesBandInfo: DataFetcher<string> = async (songInfo) => {
     return;
   }
   const searchResult = await metalArchivesClient.searchAlbums(songInfo.album, songInfo.artist);
-  const bandId = getMetalArchivesBandId(searchResult.aaData?.[0]?.[0]);
+  const bandId = findMetalArchivesBandId(searchResult.aaData, songInfo.artist, songInfo.album);
   if (!bandId) {
     return;
   }

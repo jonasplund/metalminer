@@ -6,11 +6,13 @@ import { metalArchivesBandInfo } from './metalArchivesBandInfo';
 test('uses the band ID from the Metal Archives album search to fetch band info', async ({ mock }) => {
   const searchAlbums = mock.method(metalArchivesClient, 'searchAlbums', async () => ({
     error: '',
-    iTotalDisplayRecords: 1,
-    iTotalRecords: 1,
+    iTotalDisplayRecords: 3,
+    iTotalRecords: 3,
     sEcho: 0,
     aaData: [
-      ['<a href="https://www.metal-archives.com/bands/Pain_of_Salvation/371">Pain of Salvation</a>'],
+      ['<a href="/bands/Pain_of_Salvation_Tribute/42">Pain of Salvation Tribute</a>', 'Entropia'],
+      ['<a href="/bands/Pain_of_Salvation/43">Pain of Salvation</a>', 'Entropia Live'],
+      ['<a href="/bands/Pain_of_Salvation/371">Pain of Salvation</a>', '<a href="/albums/371">Entropia</a>'],
     ],
   }));
   const getBandInfo = mock.method(metalArchivesClient, 'getBandInfo', async () =>

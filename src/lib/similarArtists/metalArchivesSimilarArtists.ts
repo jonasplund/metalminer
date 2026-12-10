@@ -1,15 +1,12 @@
 import { DataFetcher } from '../../types/DataFetcher';
-import { getMetalArchivesBandId, metalArchivesClient } from '../clients/metalArchivesClient';
+import { findMetalArchivesBandId, metalArchivesClient } from '../clients/metalArchivesClient';
 
 export const metalArchivesSimilarArtists: DataFetcher<string[]> = async (songInfo) => {
   if (!songInfo || !songInfo.artist || !songInfo.album) {
     return;
   }
   const albumSearchResult = await metalArchivesClient.searchAlbums(songInfo.album, songInfo.artist);
-  if (albumSearchResult.iTotalDisplayRecords < 1) {
-    return;
-  }
-  const bandId = getMetalArchivesBandId(albumSearchResult.aaData[0]?.[0]);
+  const bandId = findMetalArchivesBandId(albumSearchResult.aaData, songInfo.artist, songInfo.album);
   if (!bandId) {
     return;
   }

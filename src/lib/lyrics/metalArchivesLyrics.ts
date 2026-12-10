@@ -1,6 +1,7 @@
 import { DataFetcher } from '../../types/DataFetcher';
 import { SongInfo } from '../../types/SongInfo';
 import { metalArchivesClient, stripTrackPrefix } from '../clients/metalArchivesClient';
+import { ProviderRequestError } from '../fetcher/providerRequestError';
 import { parseHtml } from '../parseHtml';
 import { sanitizeHtml } from '../sanitizeHtml';
 
@@ -48,7 +49,15 @@ export const metalArchivesLyrics: DataFetcher<string> = async (songInfo: SongInf
     }
 
     attemptedIds.add(songId);
-    const lyricsResponse = await metalArchivesClient.getLyrics(songId);
+    let lyricsResponse: string;
+    try {
+      lyricsResponse = await metalArchivesClient.getLyrics(songId);
+    } catch (error: unknown) {
+      if (error instanceof ProviderRequestError && (error.status === 404 || error.status === 410)) {
+        continue;
+      }
+      throw error;
+    }
     if (!/lyrics not available/i.test(lyricsResponse)) {
       const lyrics = sanitizeHtml(lyricsResponse).trim();
       if (lyrics) {
