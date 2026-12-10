@@ -1,45 +1,53 @@
 import { DataFetcher } from '../../types/DataFetcher';
-import { wikipediaClient } from '../clients/wikipediaClient';
+import { normalizeWikipediaTitle, wikipediaClient } from '../clients/wikipediaClient';
 import { parseHtml } from '../parseHtml';
 import { sanitizeHtml } from '../sanitizeHtml';
+
+const excludedSections = new Set([
+  'references',
+  'read in another language',
+  'external links',
+  'bibliography',
+]);
+const navigationControls = [
+  '.metadata',
+  '.mw-editsection',
+  '.edit-page',
+  '.mw-jump-link',
+  '[title="Jump back a section"]',
+  '[aria-label="Jump back a section"]',
+].join(', ');
 
 export const wikipediaBandInfo: DataFetcher<string> = async (songInfo) => {
   if (!songInfo || !songInfo.artist) {
     return;
   }
-  const pageUrl = await wikipediaClient.searchBandPageUrl(songInfo.artist);
+  const article = await wikipediaClient.searchBandPage(songInfo.artist);
 
-  if (!pageUrl) {
+  if (!article) {
     return;
   }
-  const wikipediaBody = await wikipediaClient.getBandInfoPageHtml(pageUrl);
+  const wikipediaBody = await wikipediaClient.getBandInfoPageHtml(article.url);
   const wikipediaDom = parseHtml(wikipediaBody);
 
-  if (
-    !wikipediaDom
-      .querySelector('h1')
-      ?.textContent?.toLocaleLowerCase()
-      .includes(songInfo.artist.toLocaleLowerCase())
-  ) {
+  const heading = wikipediaDom.querySelector('h1')?.textContent;
+  if (!heading || normalizeWikipediaTitle(heading) !== normalizeWikipediaTitle(article.title)) {
     return;
   }
-  (wikipediaDom.querySelectorAll('.section') as NodeListOf<HTMLDivElement>).forEach((section) => {
-    if (
-      section.textContent &&
-      section.textContent.match(
-        /^[References|Read in another language|External links|Bibliography]/i
-      )
-    ) {
-      section.parentNode?.removeChild(section);
+  const content = wikipediaDom.querySelector('#content');
+  if (!content) {
+    return;
+  }
+
+  content.querySelectorAll(navigationControls).forEach((element) => element.remove());
+  content.querySelectorAll('section, .section').forEach((section) => {
+    const sectionHeading = section.querySelector(
+      ':scope > :is(h2, h3, h4, h5, h6), :scope > .mw-heading > :is(h2, h3, h4, h5, h6)'
+    )?.textContent;
+    if (sectionHeading && excludedSections.has(normalizeWikipediaTitle(sectionHeading))) {
+      section.remove();
     }
   });
-  wikipediaDom
-    .querySelectorAll('.metadata')
-    .forEach((metadata) => metadata.parentNode?.removeChild(metadata));
-  const content = wikipediaDom
-    .querySelector('#content')
-    ?.innerHTML.replace(/Jump back a section/g, '')
-    .replace(/Edit/g, '')
-    .trim();
-  return content === undefined ? undefined : sanitizeHtml(content);
+
+  return sanitizeHtml(content.innerHTML.trim());
 };

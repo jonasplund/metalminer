@@ -1,7 +1,11 @@
 import { DataFetcher } from '../../types/DataFetcher';
 import { SongInfo } from '../../types/SongInfo';
-import { metalArchivesClient } from '../clients/metalArchivesClient';
+import { metalArchivesClient, stripTrackPrefix } from '../clients/metalArchivesClient';
+import { parseHtml } from '../parseHtml';
 import { sanitizeHtml } from '../sanitizeHtml';
+
+const normalizeName = (name: string): string =>
+  stripTrackPrefix(name).normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 
 export const metalArchivesLyrics: DataFetcher<string> = async (songInfo: SongInfo) => {
   if (!songInfo || !songInfo.title) {
@@ -12,16 +16,44 @@ export const metalArchivesLyrics: DataFetcher<string> = async (songInfo: SongInf
     songInfo.artist,
     songInfo.album
   );
-  if (
-    searchResponse.error !== '' ||
-    searchResponse.iTotalDisplayRecords < 1 ||
-    searchResponse.aaData.length === 0 ||
-    searchResponse.aaData[0].length < 5
-  ) {
+  if (searchResponse.iTotalDisplayRecords < 1 || !searchResponse.aaData.length) {
     return;
   }
-  const link = searchResponse.aaData[0][4];
-  const songId = link.match(/id="lyricsLink_(.*?)"/)?.[1]!;
-  const lyricsResponse = await metalArchivesClient.getLyrics(songId);
-  return lyricsResponse.includes('lyrics not available') ? undefined : sanitizeHtml(lyricsResponse);
+
+  const cell = parseHtml('').createElement('template');
+  const matchesName = (markup: string, expected: string): boolean => {
+    cell.innerHTML = markup;
+    return normalizeName(cell.content.textContent ?? '') === expected;
+  };
+  const artist = normalizeName(songInfo.artist);
+  const album = normalizeName(songInfo.album);
+  const title = normalizeName(songInfo.title);
+  const attemptedIds = new Set<string>();
+
+  for (const [artistCell, albumCell, , titleCell, linkCell] of searchResponse.aaData) {
+    if (
+      !linkCell ||
+      !matchesName(artistCell, artist) ||
+      !matchesName(albumCell, album) ||
+      !matchesName(titleCell, title)
+    ) {
+      continue;
+    }
+
+    cell.innerHTML = linkCell;
+    const lyricLink = cell.content.querySelector('[id^="lyricsLink_"]');
+    const songId = lyricLink?.id.match(/^lyricsLink_(\d+)$/)?.[1];
+    if (!songId || attemptedIds.has(songId)) {
+      continue;
+    }
+
+    attemptedIds.add(songId);
+    const lyricsResponse = await metalArchivesClient.getLyrics(songId);
+    if (!/lyrics not available/i.test(lyricsResponse)) {
+      const lyrics = sanitizeHtml(lyricsResponse).trim();
+      if (lyrics) {
+        return lyrics;
+      }
+    }
+  }
 };

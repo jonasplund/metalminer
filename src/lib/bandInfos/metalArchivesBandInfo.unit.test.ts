@@ -10,7 +10,7 @@ test('uses the band ID from the Metal Archives album search to fetch band info',
     iTotalRecords: 1,
     sEcho: 0,
     aaData: [
-      ['<a href="https://www.metal-archives.com/bands/Pain_of_Salvation/371" >Pain of Salvation</a>'],
+      ['<a href="https://www.metal-archives.com/bands/Pain_of_Salvation/371">Pain of Salvation</a>'],
     ],
   }));
   const getBandInfo = mock.method(metalArchivesClient, 'getBandInfo', async () =>

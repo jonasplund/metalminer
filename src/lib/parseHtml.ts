@@ -1,7 +1,7 @@
 import { JSDOM, VirtualConsole } from 'jsdom';
 
 export const parseHtml = (html: string): Document => {
-  const virtualConsole = new VirtualConsole().forwardTo(console, { jsdomErrors: 'none' });
+  const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (error: Error & { type?: string }) => {
     if (error.type === 'css-parsing') {
       console.warn(error.message);

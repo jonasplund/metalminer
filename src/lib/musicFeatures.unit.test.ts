@@ -9,6 +9,7 @@ import { songLyricsClient } from './clients/songLyricsClient';
 import { youtubeClient } from './clients/youtubeClient';
 import { metalArchivesLyrics } from './lyrics/metalArchivesLyrics';
 import { songLyricsLyrics } from './lyrics/songLyricsLyrics';
+import { runProviders } from './runProviders';
 import { setlistfmSetlist } from './setlists/setlistfmSetlist';
 import { lastfmSimilarArtists } from './similarArtists/lastfmSimilarArtists';
 import { metalArchivesSimilarArtists } from './similarArtists/metalArchivesSimilarArtists';
@@ -47,11 +48,57 @@ test('reports provider failures without discarding results from other providers'
   ]);
 });
 
+test('reports Metal Archives search errors even when the response status is 200', async ({ mock }) => {
+  mock.method(globalThis, 'fetch', async (): Promise<Response> =>
+    Response.json({ error: 'untrusted upstream message', aaData: [] })
+  );
+  const failures: ProviderFailure[] = [];
+  const miner = metalminer({
+    remotesEnabled: {
+      google: false,
+      lastfm: false,
+      metalArchives: true,
+      setlistfm: false,
+      songLyrics: false,
+      wikipedia: false,
+      youtube: false,
+    },
+    onProviderError: (failure) => {
+      failures.push(failure);
+    },
+  });
+
+  assert.deepEqual(await miner.getLyrics(song), []);
+  assert.deepEqual(await miner.getBandInfo(song), []);
+  assert.deepEqual(await miner.getSimilarArtists(song), []);
+  assert.deepEqual(failures, [
+    { provider: 'Metal Archives', message: 'Metal Archives returned an error for its songs search' },
+    { provider: 'Metal Archives', message: 'Metal Archives returned an error for its albums search' },
+    { provider: 'Metal Archives', message: 'Metal Archives returned an error for its albums search' },
+  ]);
+});
+
+test('provider results with data come first, with priority preserved among populated results', async () => {
+  const results = await runProviders<string[]>([
+    { name: 'empty', enabled: true, prio: 1, func: async () => [] },
+    { name: 'lower priority', enabled: true, prio: 3, func: async () => ['Second artist'] },
+    { name: 'higher priority', enabled: true, prio: 2, func: async () => ['First artist'] },
+    { name: 'no match', enabled: true, prio: 0, func: async () => undefined },
+  ], song);
+
+  assert.deepEqual(results.map(({ name }) => name), [
+    'higher priority',
+    'lower priority',
+    'no match',
+    'empty',
+  ]);
+});
+
 test('Metal Archives lyrics fetches the track ID and handles unavailable lyrics', async ({ mock }) => {
   mock.method(metalArchivesClient, 'searchSongs', async () => ({
     error: '',
     iTotalDisplayRecords: 1,
-    aaData: [['', '', '', '', '<a id="lyricsLink_42">Lyrics</a>']],
+    aaData: [[song.artist, song.album, '', song.title, '<a id="lyricsLink_42">Lyrics</a>']],
   }));
   const getLyrics = mock.method(metalArchivesClient, 'getLyrics', async () => 'lyrics not available');
 
@@ -67,12 +114,44 @@ test('SongLyrics ignores its no-lyrics placeholder', async ({ mock }) => {
   assert.equal(await songLyricsLyrics(song), undefined);
 });
 
+test('Metal Archives skips missing IDs, unrelated rows, and unavailable lyrics', async ({ mock }) => {
+  const row = [song.artist, song.album, 'Full-length', song.title];
+  mock.method(metalArchivesClient, 'searchSongs', async () => ({
+    iTotalDisplayRecords: 6,
+    aaData: [
+      [...row, 'No lyrics'],
+      ['Other artist', ...row.slice(1), '<a id="lyricsLink_10">Lyrics</a>'],
+      [row[0], 'Other album', ...row.slice(2), '<a id="lyricsLink_11">Lyrics</a>'],
+      [...row, '<a id="lyricsLink_20">Lyrics</a>'],
+      [...row, '<a id="lyricsLink_20">Lyrics</a>'],
+      [...row, "<a id='lyricsLink_30'>Lyrics</a>"],
+    ],
+  }));
+  const getLyrics = mock.method(metalArchivesClient, 'getLyrics', async (id: string) =>
+    id === '30' ? 'First line<br>Second line' : 'Lyrics not available'
+  );
+
+  assert.equal(await metalArchivesLyrics(song), 'First line<br>Second line');
+  assert.deepEqual(getLyrics.mock.calls.map((call) => call.arguments), [['20'], ['30']]);
+});
+
+test('Metal Archives makes no lyrics request when the matching row has no valid ID', async ({ mock }) => {
+  mock.method(metalArchivesClient, 'searchSongs', async () => ({
+    iTotalDisplayRecords: 1,
+    aaData: [[song.artist, song.album, 'Full-length', song.title, 'No lyrics']],
+  }));
+  const getLyrics = mock.method(metalArchivesClient, 'getLyrics', async () => 'Unexpected lyrics');
+
+  assert.equal(await metalArchivesLyrics(song), undefined);
+  assert.equal(getLyrics.mock.callCount(), 0);
+});
+
 test('both lyrics providers preserve line breaks and remove active markup', async ({ mock }) => {
   const fragment = '<p onclick="untrusted">First line<br>Second line</p><svg><title>untrusted</title></svg>';
   mock.method(metalArchivesClient, 'searchSongs', async () => ({
     error: '',
     iTotalDisplayRecords: 1,
-    aaData: [['', '', '', '', '<a id="lyricsLink_42">Lyrics</a>']],
+    aaData: [[song.artist, song.album, '', song.title, '<a id="lyricsLink_42">Lyrics</a>']],
   }));
   mock.method(metalArchivesClient, 'getLyrics', async () => fragment);
   mock.method(songLyricsClient, 'getLyricsHtml', async () => `<div id="songLyricsDiv">${fragment}</div>`);
@@ -86,7 +165,7 @@ test('Metal Archives recommendations use the band ID and decode names', async ({
   mock.method(metalArchivesClient, 'searchAlbums', async () => ({
     error: '',
     iTotalDisplayRecords: 1,
-    aaData: [['<a href="https://www.metal-archives.com/bands/Metallica/125" >Metallica</a>']],
+    aaData: [["<a href='/bands/Metallica/125'>Metallica</a>"]],
   }));
   const getRecommendations = mock.method(metalArchivesClient, 'getRecommendations', async () =>
     '<a href="/bands/Some_B%C3%A4nd/42">Some Bänd</a>'

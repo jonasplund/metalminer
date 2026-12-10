@@ -11,3 +11,13 @@ test('gets live Wikipedia band info', { timeout: 5000 }, async () => {
 
   assert.ok(bandInfo);
 });
+
+test('gets the band biographies for ambiguous Wikipedia titles', { timeout: 15000 }, async () => {
+  const [tool, yes] = await Promise.all([
+    wikipediaBandInfo({ artist: 'Tool', album: 'Ænima', title: 'Stinkfist' }),
+    wikipediaBandInfo({ artist: 'Yes', album: 'Fragile', title: 'Roundabout' }),
+  ]);
+
+  assert.ok(tool?.includes('Danny Carey'));
+  assert.ok(yes?.includes('Jon Anderson'));
+});
