@@ -14,9 +14,6 @@ export const validateConfig = (settings: ConfigObject): void => {
   if (settings.remotesEnabled.setlistfm && !settings.setlistfm?.apiKey) {
     throw new Error(getErrorString('setlistfm', 'apiKey'));
   }
-  if (settings.remotesEnabled.youtube && !settings.youtube?.customYoutubeSearchEngine) {
-    throw new Error(getErrorString('youtube', 'customYoutubeSearchEngine'));
-  }
   if (settings.remotesEnabled.youtube && !settings.youtube?.googleApiKey) {
     throw new Error(getErrorString('youtube', 'googleApiKey'));
   }

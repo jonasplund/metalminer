@@ -43,7 +43,6 @@ const useCredentialedTests = process.env.METALMINER_LIVE_AUTH === '1';
 const lastfmKey = useCredentialedTests ? process.env.METALMINER_LASTFM_API_KEY : undefined;
 const setlistfmKey = useCredentialedTests ? process.env.METALMINER_SETLISTFM_API_KEY : undefined;
 const googleKey = useCredentialedTests ? process.env.METALMINER_GOOGLE_API_KEY : undefined;
-const searchEngine = useCredentialedTests ? process.env.METALMINER_YOUTUBE_SEARCH_ENGINE_ID : undefined;
 
 test('gets live similar artists from Last.fm', liveOptions, async (context) => {
   if (!lastfmKey) {
@@ -61,12 +60,12 @@ test('gets live similar artists from Last.fm', liveOptions, async (context) => {
 });
 
 test('gets a live YouTube video ID', liveOptions, async (context) => {
-  if (!googleKey || !searchEngine) {
-    return context.skip('Set METALMINER_LIVE_AUTH=1 and the Google API key and search engine ID');
+  if (!googleKey) {
+    return context.skip('Set METALMINER_LIVE_AUTH=1 and METALMINER_GOOGLE_API_KEY for YouTube Data API v3');
   }
   const miner = metalminer({
     remotesEnabled: { ...disabledRemotes, google: true, youtube: true },
-    youtube: { googleApiKey: googleKey, customYoutubeSearchEngine: searchEngine },
+    youtube: { googleApiKey: googleKey },
   });
   const [result] = await miner.getVideo(song);
 

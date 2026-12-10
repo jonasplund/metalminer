@@ -20,7 +20,7 @@ The tests skip providers whose required variables are missing.
 | Provider | Environment variables |
 | --- | --- |
 | Last.fm | `METALMINER_LASTFM_API_KEY` |
-| YouTube via Google Custom Search | `METALMINER_GOOGLE_API_KEY`, `METALMINER_YOUTUBE_SEARCH_ENGINE_ID` |
+| YouTube Data API v3 | `METALMINER_GOOGLE_API_KEY` |
 | setlist.fm | `METALMINER_SETLISTFM_API_KEY` |
 
 ## Example usage
@@ -53,7 +53,6 @@ const config = {
   },
   youtube: {
     googleApiKey: 'Enter api key for google',
-    customYoutubeSearchEngine: 'Enter id for google custom search limited to youtube',
   },
 };
 
@@ -115,7 +114,10 @@ Currently supported sites:
 
 ### metalminer.getVideo(songInfo: SongInfo): Promise<ResultObject<string>>
 
-To use the video feature you need a Google API key which you set in the settings.js file.
+Enable [YouTube Data API v3](https://developers.google.com/youtube/v3/getting-started) in your
+Google Cloud project and set `youtube.googleApiKey` in the configuration passed to `metalminer()`.
+The Google and YouTube provider flags must both be enabled. When upgrading to 3.0.0, remove
+`youtube.customYoutubeSearchEngine` from your configuration.
 
 Currently supported sites:
 

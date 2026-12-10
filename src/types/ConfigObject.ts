@@ -16,6 +16,5 @@ export interface ConfigObject {
   };
   youtube?: {
     googleApiKey: string;
-    customYoutubeSearchEngine: string;
   };
 }

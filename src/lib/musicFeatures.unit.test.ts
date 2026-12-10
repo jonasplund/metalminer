@@ -98,24 +98,30 @@ test('MetalMiner instances keep their provider flags and credentials separate', 
   ]);
 });
 
-test('YouTube extracts the video ID and handles empty search results', async ({ mock }) => {
-  const getVideo = mock.method(
-    youtubeClient,
-    'getVideo',
-    async (): Promise<{ items: { link: string }[] }> => ({ items: [] })
+test('YouTube searches for embeddable videos and handles empty results', async ({ mock }) => {
+  const fetchSearch = mock.method(globalThis, 'fetch', async (): Promise<Response> =>
+    Response.json({ items: [] })
   );
-  getVideo.mock.mockImplementationOnce(async () => ({
-    items: [{ link: 'https://www.youtube.com/watch?v=abcdefghijk' }],
-  }));
+  fetchSearch.mock.mockImplementationOnce(async () =>
+    Response.json({ items: [{ id: { videoId: 'abcdefghijk' } }] })
+  );
 
-  const settings = { googleApiKey: 'fixture-key', customYoutubeSearchEngine: 'fixture-engine' };
-  assert.equal(await youtubeVideo(song, settings), 'abcdefghijk');
-  assert.equal(await youtubeVideo(song, settings), undefined);
+  const settings = { googleApiKey: 'fixture-key' };
+  const track = { ...song, artist: 'A & B', title: '01 - Track #1' };
+  assert.equal(await youtubeVideo(track, settings), 'abcdefghijk');
+  assert.equal(await youtubeVideo(track, settings), undefined);
+
+  const url = new URL(String(fetchSearch.mock.calls[0].arguments[0]));
+  assert.equal(url.origin + url.pathname, 'https://youtube.googleapis.com/youtube/v3/search');
+  assert.equal(url.searchParams.get('q'), 'A & B Track #1 official');
+  assert.equal(url.searchParams.get('key'), 'fixture-key');
+  assert.equal(url.searchParams.get('type'), 'video');
+  assert.equal(url.searchParams.get('videoEmbeddable'), 'true');
 });
 
 test('getVideo only calls the provider when Google and YouTube are enabled', async ({ mock }) => {
   const getVideo = mock.method(youtubeClient, 'getVideo', async () => ({
-    items: [{ link: 'https://www.youtube.com/watch?v=abcdefghijk' }],
+    items: [{ id: { videoId: 'abcdefghijk' } }],
   }));
   const settings = {
     remotesEnabled: {
@@ -127,7 +133,7 @@ test('getVideo only calls the provider when Google and YouTube are enabled', asy
       wikipedia: false,
       youtube: false,
     },
-    youtube: { googleApiKey: 'fixture-key', customYoutubeSearchEngine: 'fixture-engine' },
+    youtube: { googleApiKey: 'fixture-key' },
   };
 
   const googleOnly = metalminer({

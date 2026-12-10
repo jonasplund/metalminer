@@ -10,10 +10,6 @@ export const youtubeVideo = async (
     return;
   }
   const searchResponse = await youtubeClient.getVideo(songInfo.artist, songInfo.title, settings);
-  if (!searchResponse || !searchResponse.items || searchResponse.items.length === 0) {
-    return;
-  }
-  const link = searchResponse.items[0].link;
-  const matches = link.match(/watch\?v=(.*?)$/);
-  return matches?.[1];
+  const videoId = searchResponse?.items?.[0]?.id?.videoId;
+  return typeof videoId === 'string' && /^[\w-]{11}$/.test(videoId) ? videoId : undefined;
 };
