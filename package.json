@@ -28,6 +28,6 @@
     "@types/jsdom": "^16.2.14",
     "@types/node": "^22.0.0",
     "@types/node-fetch": "2",
-    "typescript": "^5.9.3"
+    "typescript": "^7.0.2"
   }
 }

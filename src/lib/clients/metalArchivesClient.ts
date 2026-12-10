@@ -53,4 +53,6 @@ export const metalArchivesClient = {
     const readMoreUrl = `${baseUrl}/band/read-more/id/${bandId}`;
     return (await fetchMetalArchives(readMoreUrl)).text();
   },
+  getRecommendations: async (bandId: string): Promise<string> =>
+    (await fetchMetalArchives(`${baseUrl}/band/ajax-recommendations/id/${bandId}`)).text(),
 };

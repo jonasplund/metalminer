@@ -9,7 +9,17 @@ A node module to extract music related info from various sources.
 ## Testing
 
 - `npm test` runs unit tests with mocked upstream responses and needs no network access.
-- `npm run test:integration` runs the live band-info tests against Metal Archives and Wikipedia.
+- `npm run test:integration` runs live band-info, lyrics, and similar-artist tests against public providers.
+
+To also run live tests for providers that require credentials, set
+`METALMINER_LIVE_AUTH=1` and supply the environment variables for the providers you want to test.
+The tests skip providers whose required variables are missing.
+
+| Provider | Environment variables |
+| --- | --- |
+| Last.fm | `METALMINER_LASTFM_API_KEY` |
+| YouTube via Google Custom Search | `METALMINER_GOOGLE_API_KEY`, `METALMINER_YOUTUBE_SEARCH_ENGINE_ID` |
+| setlist.fm | `METALMINER_SETLISTFM_API_KEY` |
 
 ## Example usage
 

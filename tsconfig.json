@@ -5,6 +5,7 @@
     "esModuleInterop": true,
     "allowJs": false,
     "strict": true,
+    "skipLibCheck": true,
     "resolveJsonModule": true,
     "noImplicitAny": true,
     "rootDir": "./src",

@@ -1,15 +1,11 @@
-import fetch from 'node-fetch';
 import { DataFetcher } from '../../types/DataFetcher';
-import { MetalArchivesSearchResponse } from '../../types/metalArchives';
+import { metalArchivesClient } from '../clients/metalArchivesClient';
 
 export const metalArchivesSimilarArtists: DataFetcher<string[]> = async (songInfo) => {
   if (!songInfo || !songInfo.artist || !songInfo.album) {
     return;
   }
-  const artist = songInfo.artist.replace(/ /gi, '+');
-  const album = songInfo.album.replace(/\(.*?\)/gi, '').replace(/ /gi, '+');
-  const url = `http://www.metal-archives.com/search/ajax-advanced/searching/albums/?bandName=${artist}&releaseTitle=${album}`;
-  const albumSearchResult = (await (await fetch(url)).json()) as MetalArchivesSearchResponse;
+  const albumSearchResult = await metalArchivesClient.searchAlbums(songInfo.album, songInfo.artist);
   if (
     albumSearchResult.error !== '' ||
     albumSearchResult.iTotalDisplayRecords < 1 ||
@@ -19,9 +15,11 @@ export const metalArchivesSimilarArtists: DataFetcher<string[]> = async (songInf
     return;
   }
   const link = albumSearchResult.aaData[0][0];
-  const match = link.match(/(?:\/bands\/.*?\/)(.*?)(?:">)/)?.[1];
-  const similarArtistsSearchUrl = `http://www.metal-archives.com/band/ajax-recommendations/id/${match}`;
-  const similarArtistsSearchResult = await (await fetch(similarArtistsSearchUrl)).text();
+  const bandId = link.match(/\/bands\/[^/]+\/(\d+)"/)?.[1];
+  if (!bandId) {
+    return;
+  }
+  const similarArtistsSearchResult = await metalArchivesClient.getRecommendations(bandId);
   let similarArtistMatch;
   const regex = /(?:\/bands\/)([^\/]*)(?:\/)/gi;
   const bands = [];
