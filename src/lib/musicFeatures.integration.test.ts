@@ -19,9 +19,9 @@ const disabledRemotes: ConfigObject['remotesEnabled'] = {
 };
 const liveOptions = { timeout: 10000 };
 
-test('gets live lyrics from Metal Archives', liveOptions, async () => {
+test('gets live lyrics from Metal Archives for a remastered album label', liveOptions, async () => {
   const miner = metalminer({ remotesEnabled: { ...disabledRemotes, metalArchives: true } });
-  const [result] = await miner.getLyrics(song);
+  const [result] = await miner.getLyrics({ ...song, album: `${song.album} (Remastered)` });
 
   assert.ok(result?.data && result.data.length > 100 && /<br\b/i.test(result.data));
 });
@@ -31,6 +31,28 @@ test('gets live lyrics from SongLyrics', liveOptions, async () => {
   const [result] = await miner.getLyrics(song);
 
   assert.ok(result?.data && result.data.length > 100 && /<br\b/i.test(result.data));
+});
+
+test('gets live SongLyrics lyrics for AC/DC', liveOptions, async () => {
+  const miner = metalminer({ remotesEnabled: { ...disabledRemotes, songLyrics: true } });
+  const [result] = await miner.getLyrics({
+    artist: 'AC/DC',
+    album: 'The Razors Edge',
+    title: 'Thunderstruck',
+  });
+
+  assert.ok(result?.data && result.data.length > 100 && /<br\b/i.test(result.data));
+});
+
+test('gets live SongLyrics lyrics when the catalog omits apostrophes or accents', liveOptions, async () => {
+  const miner = metalminer({ remotesEnabled: { ...disabledRemotes, songLyrics: true } });
+  for (const track of [
+    { artist: "Guns N' Roses", album: 'Appetite for Destruction', title: "Sweet Child O' Mine" },
+    { artist: 'Mötley Crüe', album: 'Dr. Feelgood', title: 'Kickstart My Heart' },
+  ]) {
+    const [result] = await miner.getLyrics(track);
+    assert.ok(result?.data && result.data.length > 100 && /<br\b/i.test(result.data), track.artist);
+  }
 });
 
 test('gets live similar artists from Metal Archives', liveOptions, async () => {

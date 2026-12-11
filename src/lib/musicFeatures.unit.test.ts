@@ -186,7 +186,7 @@ test('both lyrics providers preserve line breaks and remove active markup', asyn
   assert.equal(await songLyricsLyrics(song), expected);
 });
 
-test('Metal Archives recommendations use the band ID and decode names', async ({ mock }) => {
+test('Metal Archives recommendations return the displayed band names from valid links', async ({ mock }) => {
   mock.method(metalArchivesClient, 'searchAlbums', async () => ({
     error: '',
     iTotalDisplayRecords: 1,
@@ -196,11 +196,33 @@ test('Metal Archives recommendations use the band ID and decode names', async ({
     ],
   }));
   const getRecommendations = mock.method(metalArchivesClient, 'getRecommendations', async () =>
-    '<a href="/bands/Some_B%C3%A4nd/42">Some Bänd</a>'
+    '<a href="/bands/AC%2FDC/42">AC/DC</a>' +
+    '<a href="/bands/Blue_Oyster_Cult/43">Blue Öyster Cult</a>' +
+    '<a href="https://example.test/bands/Unrelated/44">Unrelated</a>' +
+    '<a href="/bands/AC%2FDC/42">AC/DC</a>'
   );
 
-  assert.deepEqual(await metalArchivesSimilarArtists({ ...song, album: 'Metallica (Remastered)' }), ['Some Bänd']);
+  assert.deepEqual(await metalArchivesSimilarArtists({ ...song, album: 'Metallica (Remastered)' }), [
+    'AC/DC',
+    'Blue Öyster Cult',
+  ]);
   assert.deepEqual(getRecommendations.mock.calls.map((call) => call.arguments), [['125']]);
+});
+
+test('Metal Archives lyrics fall back to the base release and still match the exact track', async ({ mock }) => {
+  const search = mock.method(metalArchivesClient, 'searchSongs', async (_title: string, _artist: string, release: string) => ({
+    iTotalDisplayRecords: 2,
+    aaData: release === song.album ? [
+      [song.artist, song.album, 'Full-length', 'Another track', '<a id="lyricsLink_10">Lyrics</a>'],
+      [song.artist, song.album, 'Full-length', song.title, '<a id="lyricsLink_20">Lyrics</a>'],
+    ] : [],
+  }));
+  const getLyrics = mock.method(metalArchivesClient, 'getLyrics', async () => 'Available lyrics');
+  const edition = `${song.album} (Remastered)`;
+
+  assert.equal(await metalArchivesLyrics({ ...song, album: edition }), 'Available lyrics');
+  assert.deepEqual(search.mock.calls.map((call) => call.arguments[2]), [edition, song.album]);
+  assert.deepEqual(getLyrics.mock.calls.map((call) => call.arguments), [['20']]);
 });
 
 test('Last.fm filters weak matches and unnamed artists', async ({ mock }) => {
@@ -286,7 +308,6 @@ test('getVideo only calls the provider when Google and YouTube are enabled', asy
       wikipedia: false,
       youtube: false,
     },
-    youtube: { googleApiKey: 'fixture-key' },
   };
 
   const googleOnly = metalminer({
@@ -305,13 +326,14 @@ test('getVideo only calls the provider when Google and YouTube are enabled', asy
   const bothEnabled = metalminer({
     ...settings,
     remotesEnabled: { ...settings.remotesEnabled, google: true, youtube: true },
+    youtube: { googleApiKey: 'fixture-key' },
   });
   assert.deepEqual(await bothEnabled.getVideo(song), [{ name: 'Youtube', data: 'abcdefghijk' }]);
   assert.equal(getVideo.mock.callCount(), 1);
 });
 
 test('setlist.fm skips empty shows and returns the songs from every set', async ({ mock }) => {
-  mock.method(setlistfmClient, 'searchArtists', async () => ({
+  const searchArtists = mock.method(setlistfmClient, 'searchArtists', async () => ({
     artist: [
       { name: 'Different artist', mbid: 'different-id' },
       { name: 'METALLICA', mbid: 'metallica-id' },
@@ -325,7 +347,66 @@ test('setlist.fm skips empty shows and returns the songs from every set', async 
   }));
 
   assert.deepEqual(await setlistfmSetlist(song, 'fixture-key'), ['Enter Sandman', 'Encore']);
-  assert.deepEqual(searchSetlist.mock.calls.map((call) => call.arguments), [
+  assert.deepEqual(searchSetlist.mock.calls.map((call) => call.arguments.slice(0, 2)), [
     ['metallica-id', 'fixture-key'],
   ]);
+  assert.equal(searchSetlist.mock.calls[0].arguments[2], searchArtists.mock.calls[0].arguments[3]);
+});
+
+test('setlist.fm checks later artist pages for another exact name match', async ({ mock }) => {
+  const search = mock.method(setlistfmClient, 'searchArtists', async (
+    _name: string,
+    _apiKey: string,
+    page: number
+  ) => ({
+    page,
+    itemsPerPage: 1,
+    total: 2,
+    artist: [{ name: song.artist, mbid: page === 1 ? 'first-id' : 'second-id' }],
+  }));
+  const searchSetlist = mock.method(setlistfmClient, 'searchSetlist', async () => ({ setlist: [] }));
+
+  assert.equal(await setlistfmSetlist(song, 'fixture-key'), undefined);
+  assert.deepEqual(search.mock.calls.map((call) => call.arguments[2]), [1, 2]);
+  assert.equal(searchSetlist.mock.callCount(), 0);
+});
+
+test('setlist.fm uses an explicit MusicBrainz artist ID without searching by name', async ({ mock }) => {
+  const search = mock.method(setlistfmClient, 'searchArtists', async () => ({ artist: [] }));
+  const searchSetlist = mock.method(setlistfmClient, 'searchSetlist', async () => ({
+    setlist: [{ sets: { set: [{ song: [{ name: 'Enter Sandman' }] }] } }],
+  }));
+  const artistId = '12345678-1234-1234-1234-123456789abc';
+
+  assert.deepEqual(
+    await setlistfmSetlist({ ...song, musicBrainzArtistId: artistId }, 'fixture-key'),
+    ['Enter Sandman']
+  );
+  assert.equal(search.mock.callCount(), 0);
+  assert.deepEqual(searchSetlist.mock.calls.map((call) => call.arguments.slice(0, 2)), [[artistId, 'fixture-key']]);
+});
+
+test('setlist.fm uses one deadline for all artist pages and stops when it expires', async ({ mock }) => {
+  const controller = new AbortController();
+  const timeout = mock.method(AbortSignal, 'timeout', () => controller.signal);
+  const search = mock.method(setlistfmClient, 'searchArtists', async (
+    _name: string,
+    _apiKey: string,
+    page: number
+  ) => {
+    if (page === 2) {
+      controller.abort();
+    }
+    return { page, itemsPerPage: 1, total: 40, artist: [{ name: song.artist, mbid: 'selected-id' }] };
+  });
+  const searchSetlist = mock.method(setlistfmClient, 'searchSetlist', async () => ({ setlist: [] }));
+
+  await assert.rejects(setlistfmSetlist(song, 'fixture-key'), {
+    message: 'setlist.fm lookup timed out after 10 seconds',
+  });
+  assert.deepEqual(timeout.mock.calls.map((call) => call.arguments), [[10_000]]);
+  assert.deepEqual(search.mock.calls.map((call) => call.arguments.slice(2)), [
+    [1, controller.signal], [2, controller.signal],
+  ]);
+  assert.equal(searchSetlist.mock.callCount(), 0);
 });

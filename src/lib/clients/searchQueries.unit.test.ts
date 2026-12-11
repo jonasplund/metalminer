@@ -49,3 +49,32 @@ test('SongLyrics uses HTTPS and keeps the artist and track in separate path segm
     'track-#1-/-2?-lyrics',
   ]);
 });
+
+test('SongLyrics retries 404s with normalized catalog slugs and preserves other errors', async ({ mock }) => {
+  const fetchLyrics = mock.method(globalThis, 'fetch', async (): Promise<Response> =>
+    new Response('Lyrics')
+  );
+  fetchLyrics.mock.mockImplementationOnce(async () => new Response(null, { status: 404 }));
+
+  assert.equal(await songLyricsClient.getLyricsHtml('AC/DC', 'Thunderstruck'), 'Lyrics');
+  assert.deepEqual(fetchLyrics.mock.calls.map((call) => new URL(String(call.arguments[0])).pathname), [
+    '/ac%2Fdc/thunderstruck-lyrics',
+    '/acdc/thunderstruck-lyrics',
+  ]);
+
+  fetchLyrics.mock.mockImplementationOnce(async () => new Response(null, { status: 503 }));
+  await assert.rejects(songLyricsClient.getLyricsHtml('AC/DC', 'Thunderstruck'), { status: 503 });
+  assert.equal(fetchLyrics.mock.callCount(), 3);
+
+  for (const [artist, title, pathname] of [
+    ["Guns N' Roses", "Sweet Child O' Mine", '/guns-n-roses/sweet-child-o-mine-lyrics'],
+    ['Mötley Crüe', 'Kickstart My Heart', '/motley-crue/kickstart-my-heart-lyrics'],
+  ]) {
+    fetchLyrics.mock.mockImplementationOnce(async () => new Response(null, { status: 404 }));
+    assert.equal(await songLyricsClient.getLyricsHtml(artist, title), 'Lyrics');
+    const calls = fetchLyrics.mock.calls;
+    const lastCall = calls[calls.length - 1];
+    assert.equal(new URL(String(lastCall?.arguments[0])).pathname, pathname);
+  }
+  assert.equal(fetchLyrics.mock.callCount(), 7);
+});

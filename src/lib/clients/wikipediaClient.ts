@@ -1,9 +1,10 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { fetchJson } from '../fetcher/fetchJson';
 import { fetchString } from '../fetcher/fetchString';
+import { ProviderRequestError } from '../fetcher/providerRequestError';
 
 interface WikipediaSearchPage {
   title: string;
-  index?: number;
   pageprops?: { disambiguation?: string; 'wikibase-shortdesc'?: string };
 }
 
@@ -14,9 +15,50 @@ interface WikipediaArticle {
 
 const musicDescription = /\b(?:bands?|(?:musical|music|pop|rock|vocal|hip-hop) groups?|ensembles?|orchestras?|choirs?|duos?|trios?|quartets?|musicians?|singers?|songwriters?|rappers?|composers?|record producers?|vocalists?|guitarists?|drummers?|bassists?|keyboardists?|djs?)\b/i;
 const titleQualifier = /\s+\(([^()]*)\)$/;
+const requestOptions: RequestInit = {
+  headers: { 'User-Agent': 'MetalMiner/3 (https://www.npmjs.com/package/metalminer)' },
+};
+const defaultRetryDelayMs = 5_000;
+const maxRetryWaitMs = 6_000;
+let cooldown: { until: number; status: number } | undefined;
+
+const requestWikipedia = async <T>(request: () => Promise<T>): Promise<T> => {
+  const stopWaitingAt = Date.now() + maxRetryWaitMs;
+
+  for (let attempt = 0; ; attempt++) {
+    while (cooldown && cooldown.until > Date.now()) {
+      if (cooldown.until > stopWaitingAt) {
+        throw new ProviderRequestError(
+          'Wikipedia requested a longer retry delay',
+          cooldown.status,
+          cooldown.until - Date.now()
+        );
+      }
+      await delay(cooldown.until - Date.now());
+    }
+
+    try {
+      return await request();
+    } catch (error: unknown) {
+      if (!(error instanceof ProviderRequestError) || (error.status !== 429 && error.status !== 503)) {
+        throw error;
+      }
+
+      const retryAt = Date.now() + (error.retryAfterMs ?? defaultRetryDelayMs);
+      if (!cooldown || retryAt >= cooldown.until) {
+        cooldown = { until: retryAt, status: error.status };
+      }
+      if (attempt || cooldown.until > stopWaitingAt) {
+        throw error;
+      }
+    }
+  }
+};
 
 export const normalizeWikipediaTitle = (title: string): string =>
   title.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+
+const searchPhrase = (phrase: string): string => `"${phrase.replace(/["\\]/g, '\\$&')}"`;
 
 const matchesArtist = (page: WikipediaSearchPage, artist: string): boolean => {
   if (typeof page.title !== 'string' || page.pageprops?.disambiguation !== undefined) {
@@ -36,12 +78,13 @@ const matchesArtist = (page: WikipediaSearchPage, artist: string): boolean => {
 };
 
 export const wikipediaClient = {
-  searchBandPage: async (artist: string): Promise<WikipediaArticle | undefined> => {
+  searchBandPage: async (artist: string, album: string): Promise<WikipediaArticle | undefined> => {
+    const release = album.trim();
     const url = new URL('https://en.wikipedia.org/w/api.php');
     url.search = new URLSearchParams({
       action: 'query',
       generator: 'search',
-      gsrsearch: `"${artist.replace(/["\\]/g, '\\$&')}" band`,
+      gsrsearch: `${searchPhrase(artist)} ${release ? searchPhrase(release) : 'band'}`,
       gsrnamespace: '0',
       gsrlimit: '10',
       prop: 'pageprops',
@@ -50,22 +93,30 @@ export const wikipediaClient = {
       formatversion: '2',
     }).toString();
 
-    const result = await fetchJson<{ query?: { pages?: WikipediaSearchPage[] } }>(url.href);
+    const result = await requestWikipedia(() =>
+      fetchJson<{ query?: { pages?: WikipediaSearchPage[] } }>(url.href, requestOptions)
+    );
     const pages = result?.query?.pages;
     if (!Array.isArray(pages)) {
       return;
     }
 
     const normalizedArtist = normalizeWikipediaTitle(artist);
-    const match = pages
-      .filter((page) => page && matchesArtist(page, normalizedArtist))
-      .sort((a, b) => (a.index ?? Infinity) - (b.index ?? Infinity))[0];
-    if (match) {
-      return {
-        title: match.title,
-        url: `https://en.m.wikipedia.org/wiki/${encodeURIComponent(match.title.replace(/ /g, '_'))}`,
-      };
+    const candidates = pages.filter((page) => page && matchesArtist(page, normalizedArtist));
+    if (candidates.length !== 1) {
+      return;
     }
+
+    const [match] = candidates;
+    if (!release && normalizeWikipediaTitle(match.title) !== normalizedArtist) {
+      return;
+    }
+
+    return {
+      title: match.title,
+      url: `https://en.m.wikipedia.org/wiki/${encodeURIComponent(match.title.replace(/ /g, '_'))}`,
+    };
   },
-  getBandInfoPageHtml: (url: string): Promise<string> => fetchString(url),
+  getBandInfoPageHtml: (url: string): Promise<string> =>
+    requestWikipedia(() => fetchString(url, requestOptions)),
 };

@@ -13,20 +13,20 @@ test('follows the Wikipedia search result and extracts the biography', async ({ 
     wikipediaClient,
     'getBandInfoPageHtml',
     async () =>
-      '<h1>Pain of Salvation</h1><main id="content"><p>Band <a href="/wiki/Entropia_(album)">biography</a> <a href="#History">history</a></p><iframe></iframe></main>'
+      '<h1>Pain of Salvation</h1><main id="content"><p>Band <a href="/wiki/Entropia_(album)">Entropia</a> <a href="#History">history</a></p><iframe></iframe></main>'
   );
 
   const bandInfo = await wikipediaBandInfo({
     artist: 'Pain of Salvation',
-    album: 'Entropia',
+    album: 'Entropia (Remastered)',
     title: '01 - ! (Foreword)',
   });
 
-  assert.deepEqual(search.mock.calls.map((call) => call.arguments), [['Pain of Salvation']]);
+  assert.deepEqual(search.mock.calls.map((call) => call.arguments), [['Pain of Salvation', 'Entropia']]);
   assert.deepEqual(getPage.mock.calls.map((call) => call.arguments), [[url]]);
   assert.equal(
     bandInfo,
-    '<p>Band <a href="https://en.wikipedia.org/wiki/Entropia_(album)">biography</a> <a href="https://en.wikipedia.org/wiki/Pain_of_Salvation#History">history</a></p>'
+    '<p>Band <a href="https://en.wikipedia.org/wiki/Entropia_(album)">Entropia</a> <a href="https://en.wikipedia.org/wiki/Pain_of_Salvation#History">history</a></p>'
   );
 });
 
@@ -61,14 +61,14 @@ test('skips unrelated and disambiguation pages even when their titles match', as
       });
     }
 
-    return new Response('<h1>Tool (band)</h1><main id="content"><p>Band biography</p></main>');
+    return new Response('<h1>Tool (band)</h1><main id="content"><p>Band biography for <i><a href="/wiki/%C3%86nima">Ænima</a></i></p></main>');
   });
 
   const bandInfo = await wikipediaBandInfo({ artist: 'Tool', album: 'Ænima', title: 'Stinkfist' });
 
-  assert.equal(bandInfo, '<p>Band biography</p>');
+  assert.match(bandInfo ?? '', /Band biography for/);
   const urls = fetchPage.mock.calls.map((call) => new URL(String(call.arguments[0])));
-  assert.equal(urls[0].searchParams.get('gsrsearch'), '"Tool" band');
+  assert.equal(urls[0].searchParams.get('gsrsearch'), '"Tool" "Ænima"');
   assert.equal(decodeURIComponent(urls[1].pathname), '/wiki/Tool_(band)');
   assert.equal(fetchPage.mock.callCount(), 2);
 });
@@ -98,6 +98,7 @@ test('removes Wikipedia navigation and reference sections without changing biogr
         <p>Special Edition</p>
         <a title="Jump back a section" href="#history">Jump back a section</a>
       </section>
+      <section><h2>Discography</h2><ul><li>Fragile (1971)</li></ul></section>
       <section><div class="mw-heading"><h2>References</h2></div><p>Source details</p></section>
     </main>
   `);
@@ -107,4 +108,35 @@ test('removes Wikipedia navigation and reference sections without changing biogr
   assert.ok(biography.includes('<h2>History</h2>'));
   assert.ok(biography.includes('<p>Special Edition</p>'));
   assert.doesNotMatch(biography, /References|Source details|Jump back a section|mw-editsection/);
+});
+
+test('Wikipedia returns no article when the release search still matches two bands', async ({ mock }) => {
+  const fetchPage = mock.method(globalThis, 'fetch', async (): Promise<Response> =>
+    Response.json({
+      query: {
+        pages: [
+          { title: 'Ghost (Swedish band)', pageprops: { 'wikibase-shortdesc': 'Swedish rock band' } },
+          { title: 'Ghost (Japanese band)', pageprops: { 'wikibase-shortdesc': 'Japanese rock group' } },
+        ],
+      },
+    })
+  );
+
+  assert.equal(await wikipediaBandInfo({ artist: 'Ghost', album: 'Unknown', title: 'Track' }), undefined);
+  assert.equal(fetchPage.mock.callCount(), 1);
+});
+
+test('Wikipedia rejects an ordinary use of the requested release title', async ({ mock }) => {
+  mock.method(wikipediaClient, 'searchBandPage', async () => ({
+    title: 'Ghost (Swedish band)',
+    url: 'https://en.m.wikipedia.org/wiki/Ghost_(Swedish_band)',
+  }));
+  mock.method(wikipediaClient, 'getBandInfoPageHtml', async () =>
+    '<h1>Ghost (Swedish band)</h1><main id="content"><p>One of the musicians toured in 2010.</p></main>'
+  );
+
+  assert.equal(
+    await wikipediaBandInfo({ artist: 'Ghost', album: 'One', title: 'Track' }),
+    undefined
+  );
 });

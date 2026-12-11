@@ -1,26 +1,76 @@
 import { ProviderRequestError } from './providerRequestError';
 
 const requestTimeoutMs = 10_000;
+const redirectStatuses = new Set([301, 302, 303, 307, 308]);
+const maximumRedirects = 20;
+
+export interface FetchOptions extends RequestInit {
+  sameOriginRedirects?: boolean;
+}
+
+const fetchSameOrigin = async (initialUrl: URL, options: RequestInit): Promise<Response> => {
+  let url = initialUrl;
+  for (let redirects = 0; ; redirects++) {
+    const response = await fetch(url.href, { ...options, redirect: 'manual' });
+    const location = response.headers.get('location');
+    if (!redirectStatuses.has(response.status) || !location) {
+      return response;
+    }
+
+    await response.body?.cancel();
+    if (redirects >= maximumRedirects || !URL.canParse(location, url)) {
+      throw new ProviderRequestError(`Could not follow a redirect from ${initialUrl.hostname}`, response.status);
+    }
+
+    const nextUrl = new URL(location, url);
+    if (nextUrl.protocol !== initialUrl.protocol || nextUrl.origin !== initialUrl.origin) {
+      throw new ProviderRequestError(`Blocked cross-origin redirect from ${initialUrl.hostname}`, response.status);
+    }
+    url = nextUrl;
+  }
+};
+
+const parseRetryAfter = (header: string | null): number | undefined => {
+  const value = header?.trim();
+  if (!value) {
+    return;
+  }
+  const delay = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  return Number.isSafeInteger(delay) ? Math.max(0, delay) : undefined;
+};
 
 export const fetchBody = async <T>(
   url: string,
   readBody: (response: Response) => Promise<T>,
   bodyFormat: 'JSON' | 'text',
-  options?: RequestInit
+  options?: FetchOptions
 ): Promise<T> => {
-  const { hostname } = new URL(url);
+  const initialUrl = new URL(url);
+  const { hostname } = initialUrl;
+  const { sameOriginRedirects, ...fetchOptions } = options ?? {};
   const deadline = AbortSignal.timeout(requestTimeoutMs);
   const signal = options?.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
 
   try {
-    const response = await fetch(url, { ...options, signal }).catch(() => {
+    const requestOptions = { ...fetchOptions, signal };
+    const request = sameOriginRedirects
+      ? fetchSameOrigin(initialUrl, requestOptions)
+      : fetch(url, requestOptions);
+    const response = await request.catch((error: unknown) => {
+      if (error instanceof ProviderRequestError) {
+        throw error;
+      }
       throw new ProviderRequestError(`Request to ${hostname} failed`);
     });
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => undefined);
       const reason = getApiErrorReason(hostname, body);
       const status = `${hostname} returned HTTP ${response.status}`;
-      throw new ProviderRequestError(reason ? `${status} (${reason})` : status, response.status);
+      throw new ProviderRequestError(
+        reason ? `${status} (${reason})` : status,
+        response.status,
+        parseRetryAfter(response.headers.get('retry-after'))
+      );
     }
     return await readBody(response).catch(() => {
       throw new ProviderRequestError(

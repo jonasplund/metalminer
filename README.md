@@ -74,6 +74,7 @@ interface SongInfo {
   title: string;
   artist: string;
   album: string;
+  musicBrainzArtistId?: string;
 }
 
 interface ResultObject<T> {
@@ -95,6 +96,10 @@ failures, pass an optional `onProviderError({ provider, message })` callback to
 credentials, or raw response bodies. Successful results are returned even when
 another provider fails, and any promise returned by the callback is not awaited.
 
+Wikipedia retries a throttled request once if it can honor the server's retry time
+within six seconds. For longer retry times, Wikipedia requests fail promptly until
+the cooldown expires.
+
 | Method | Return type | Providers | Result data |
 | --- | --- | --- | --- |
 | `getLyrics(songInfo)` | `Promise<ResultObject<string>[]>` | Metal Archives, SongLyrics | Sanitized lyrics HTML |
@@ -102,6 +107,11 @@ another provider fails, and any promise returned by the callback is not awaited.
 | `getSimilarArtists(songInfo)` | `Promise<ResultObject<string[]>[]>` | Metal Archives, Last.fm | Artist names |
 | `getVideo(songInfo)` | `Promise<ResultObject<string>[]>` | YouTube | YouTube video ID |
 | `getSetlist(songInfo)` | `Promise<ResultObject<string[]>[]>` | setlist.fm | Song titles from the most recent show with a populated setlist in the provider response |
+
+For setlist.fm, supply `songInfo.musicBrainzArtistId` to look up that artist directly.
+When looking up by name, MetalMiner returns no setlist if multiple distinct artists
+have the same name. The complete setlist.fm lookup, including artist pagination,
+has a 10-second deadline.
 
 ### YouTube setup
 

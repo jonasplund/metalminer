@@ -4,19 +4,29 @@ import { fetchJson } from '../fetcher/fetchJson';
 const baseUrl = 'https://api.setlist.fm/rest/1.0';
 
 export const setlistfmClient = {
-  searchArtists: async (artist: string, apiKey: string): Promise<SetlistfmSearchResult> => {
+  searchArtists: (
+    artist: string,
+    apiKey: string,
+    page: number = 1,
+    signal?: AbortSignal
+  ): Promise<SetlistfmSearchResult> => {
     const query = new URLSearchParams({ artistName: artist });
+    if (page > 1) {
+      query.set('p', String(page));
+    }
     const searchArtistUrl = `${baseUrl}/search/artists?${query}`;
-    const response = await fetchJson<SetlistfmSearchResult>(searchArtistUrl, {
+    return fetchJson<SetlistfmSearchResult>(searchArtistUrl, {
       headers: { 'x-api-key': apiKey, Accept: 'application/json' },
+      sameOriginRedirects: true,
+      signal,
     });
-    return response;
   },
-  searchSetlist: async (mbid: string, apiKey: string): Promise<SetlistfmSearchResult> => {
-    const searchSetlistUrl = `${baseUrl}/artist/${mbid}/setlists`;
-    const response = await fetchJson<SetlistfmSearchResult>(searchSetlistUrl, {
+  searchSetlist: (mbid: string, apiKey: string, signal?: AbortSignal): Promise<SetlistfmSearchResult> => {
+    const searchSetlistUrl = `${baseUrl}/artist/${encodeURIComponent(mbid)}/setlists`;
+    return fetchJson<SetlistfmSearchResult>(searchSetlistUrl, {
       headers: { 'x-api-key': apiKey, Accept: 'application/json' },
+      sameOriginRedirects: true,
+      signal,
     });
-    return response;
   },
 };

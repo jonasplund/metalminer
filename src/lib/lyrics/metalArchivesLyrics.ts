@@ -1,6 +1,6 @@
 import { DataFetcher } from '../../types/DataFetcher';
 import { SongInfo } from '../../types/SongInfo';
-import { metalArchivesClient, stripTrackPrefix } from '../clients/metalArchivesClient';
+import { metalArchivesClient, stripAlbumEdition, stripTrackPrefix } from '../clients/metalArchivesClient';
 import { ProviderRequestError } from '../fetcher/providerRequestError';
 import { parseHtml } from '../parseHtml';
 import { sanitizeHtml } from '../sanitizeHtml';
@@ -8,14 +8,15 @@ import { sanitizeHtml } from '../sanitizeHtml';
 const normalizeName = (name: string): string =>
   stripTrackPrefix(name).normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 
-export const metalArchivesLyrics: DataFetcher<string> = async (songInfo: SongInfo) => {
-  if (!songInfo || !songInfo.title) {
-    return;
-  }
+const getLyricsForRelease = async (
+  songInfo: SongInfo,
+  release: string,
+  attemptedIds: Set<string>
+): Promise<string | undefined> => {
   const searchResponse = await metalArchivesClient.searchSongs(
     songInfo.title,
     songInfo.artist,
-    songInfo.album
+    release
   );
   if (searchResponse.iTotalDisplayRecords < 1 || !searchResponse.aaData.length) {
     return;
@@ -27,9 +28,8 @@ export const metalArchivesLyrics: DataFetcher<string> = async (songInfo: SongInf
     return normalizeName(cell.content.textContent ?? '') === expected;
   };
   const artist = normalizeName(songInfo.artist);
-  const album = normalizeName(songInfo.album);
+  const album = normalizeName(release);
   const title = normalizeName(songInfo.title);
-  const attemptedIds = new Set<string>();
 
   for (const [artistCell, albumCell, , titleCell, linkCell] of searchResponse.aaData) {
     if (
@@ -64,5 +64,22 @@ export const metalArchivesLyrics: DataFetcher<string> = async (songInfo: SongInf
         return lyrics;
       }
     }
+  }
+};
+
+export const metalArchivesLyrics: DataFetcher<string> = async (songInfo: SongInfo) => {
+  if (!songInfo || !songInfo.title) {
+    return;
+  }
+
+  const attemptedIds = new Set<string>();
+  const lyrics = await getLyricsForRelease(songInfo, songInfo.album, attemptedIds);
+  if (lyrics) {
+    return lyrics;
+  }
+
+  const baseRelease = stripAlbumEdition(songInfo.album);
+  if (baseRelease && baseRelease !== songInfo.album) {
+    return getLyricsForRelease(songInfo, baseRelease, attemptedIds);
   }
 };

@@ -8,13 +8,14 @@ const baseUrl = 'https://www.metal-archives.com';
 
 export const stripTrackPrefix = (input: string): string => input.replace(/^[0-9]{2,3} - /, '');
 
-const stripAlbumEdition = (album: string): string => album.replace(/\(.*?\)/g, '').trim();
+export const stripAlbumEdition = (album: string): string => album.replace(/\(.*?\)/g, '').trim();
 
 const normalizeLabel = (label: string): string =>
   label.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 
-const getBandId = (artistCell: DocumentFragment): string | undefined => {
-  for (const anchor of artistCell.querySelectorAll('a[href]')) {
+export const getMetalArchivesBandLinks = (container: ParentNode): { id: string; name: string }[] => {
+  const links: { id: string; name: string }[] = [];
+  for (const anchor of container.querySelectorAll('a[href]')) {
     const href = anchor.getAttribute('href');
     if (!href || !URL.canParse(href, baseUrl)) {
       continue;
@@ -26,11 +27,13 @@ const getBandId = (artistCell: DocumentFragment): string | undefined => {
       (url.hostname === 'www.metal-archives.com' || url.hostname === 'metal-archives.com')
     ) {
       const bandId = url.pathname.match(/^\/bands\/[^/]+\/(\d+)\/?$/)?.[1];
-      if (bandId) {
-        return bandId;
+      const name = anchor.textContent?.trim();
+      if (bandId && name) {
+        links.push({ id: bandId, name });
       }
     }
   }
+  return links;
 };
 
 export const findMetalArchivesBandId = (
@@ -60,11 +63,8 @@ export const findMetalArchivesBandId = (
     }
 
     cell.innerHTML = artistMarkup;
-    if (normalizeLabel(cell.content.textContent ?? '') !== expectedArtist) {
-      continue;
-    }
-
-    const bandId = getBandId(cell.content);
+    const bandId = getMetalArchivesBandLinks(cell.content)
+      .find(({ name }) => normalizeLabel(name) === expectedArtist)?.id;
     if (bandId && release === expectedAlbum) {
       return bandId;
     }
