@@ -1,6 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { fetchJson } from '../fetcher/fetchJson';
-import { fetchString } from '../fetcher/fetchString';
 import { ProviderRequestError } from '../fetcher/providerRequestError';
 
 interface WikipediaSearchPage {
@@ -13,7 +12,8 @@ interface WikipediaArticle {
   url: string;
 }
 
-const musicDescription = /\b(?:bands?|(?:musical|music|pop|rock|vocal|hip-hop) groups?|ensembles?|orchestras?|choirs?|duos?|trios?|quartets?|musicians?|singers?|songwriters?|rappers?|composers?|record producers?|vocalists?|guitarists?|drummers?|bassists?|keyboardists?|djs?)\b/i;
+const musicDescription =
+  /\b(?:bands?|(?:musical|music|pop|rock|vocal|hip-hop) groups?|ensembles?|orchestras?|choirs?|duos?|trios?|quartets?|musicians?|singers?|songwriters?|rappers?|composers?|record producers?|vocalists?|guitarists?|drummers?|bassists?|keyboardists?|djs?)\b/i;
 const titleQualifier = /\s+\(([^()]*)\)$/;
 const requestOptions: RequestInit = {
   headers: { 'User-Agent': 'MetalMiner/3 (https://www.npmjs.com/package/metalminer)' },
@@ -40,7 +40,10 @@ const requestWikipedia = async <T>(request: () => Promise<T>): Promise<T> => {
     try {
       return await request();
     } catch (error: unknown) {
-      if (!(error instanceof ProviderRequestError) || (error.status !== 429 && error.status !== 503)) {
+      if (
+        !(error instanceof ProviderRequestError) ||
+        (error.status !== 429 && error.status !== 503)
+      ) {
         throw error;
       }
 
@@ -114,9 +117,30 @@ export const wikipediaClient = {
 
     return {
       title: match.title,
-      url: `https://en.m.wikipedia.org/wiki/${encodeURIComponent(match.title.replace(/ /g, '_'))}`,
+      url: `https://en.wikipedia.org/wiki/${encodeURIComponent(match.title.replace(/ /g, '_'))}`,
     };
   },
-  getBandInfoPageHtml: (url: string): Promise<string> =>
-    requestWikipedia(() => fetchString(url, requestOptions)),
+  getBandInfoPageHtml: async (title: string): Promise<string> => {
+    const url = new URL('https://en.wikipedia.org/w/api.php');
+    url.search = new URLSearchParams({
+      action: 'parse',
+      page: title,
+      prop: 'text',
+      disableeditsection: '1',
+      format: 'json',
+      formatversion: '2',
+    }).toString();
+
+    const result = await requestWikipedia(() =>
+      fetchJson<{ parse?: { title?: string; text?: string } }>(url.href, requestOptions)
+    );
+    if (
+      typeof result?.parse?.title !== 'string' ||
+      normalizeWikipediaTitle(result.parse.title) !== normalizeWikipediaTitle(title) ||
+      typeof result.parse.text !== 'string'
+    ) {
+      throw new ProviderRequestError('Wikipedia returned invalid article data');
+    }
+    return result.parse.text;
+  },
 };

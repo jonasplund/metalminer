@@ -5,15 +5,29 @@ import { sanitizeHtml } from '../sanitizeHtml';
 
 const excludedSections = new Set([
   'references',
-  'read in another language',
-  'external links',
+  'notes',
+  'citations',
+  'sources',
   'bibliography',
+  'further reading',
+  'external links',
+  'see also',
+  'read in another language',
 ]);
 const navigationControls = [
   '.metadata',
   '.mw-editsection',
   '.edit-page',
   '.mw-jump-link',
+  '.mw-references-wrap',
+  '.reflist',
+  '.navbox',
+  '.vertical-navbox',
+  '.hatnote',
+  '.ambox',
+  '.toc',
+  '.shortdescription',
+  'sup.reference',
   '[title="Jump back a section"]',
   '[aria-label="Jump back a section"]',
 ].join(', ');
@@ -23,7 +37,11 @@ const editionSuffix =
 
 const isAlbumLink = (link: Element, articleUrl: string, release: string): boolean => {
   const href = link.getAttribute('href');
-  if (normalizeWikipediaTitle(link.textContent ?? '') !== release || !href || !URL.canParse(href, articleUrl)) {
+  if (
+    normalizeWikipediaTitle(link.textContent ?? '') !== release ||
+    !href ||
+    !URL.canParse(href, articleUrl)
+  ) {
     return false;
   }
 
@@ -33,8 +51,11 @@ const isAlbumLink = (link: Element, articleUrl: string, release: string): boolea
   }
 
   try {
-    const title = normalizeWikipediaTitle(decodeURIComponent(url.pathname.slice(6)).replace(/_/g, ' '));
-    const qualifiedAlbum = title.startsWith(`${release} (`) &&
+    const title = normalizeWikipediaTitle(
+      decodeURIComponent(url.pathname.slice(6)).replace(/_/g, ' ')
+    );
+    const qualifiedAlbum =
+      title.startsWith(`${release} (`) &&
       /(?:^|\s)(?:album|ep)\)$/.test(title.slice(release.length + 2));
     return qualifiedAlbum || (title === release && Boolean(link.closest('i, em')));
   } catch {
@@ -44,12 +65,17 @@ const isAlbumLink = (link: Element, articleUrl: string, release: string): boolea
 
 const containsDiscographyEntry = (content: Element, release: string): boolean => {
   const hasEntry = (container: Element): boolean =>
-    [...container.querySelectorAll('a, i, em, li, th, td')].some((entry) =>
-      normalizeWikipediaTitle(entry.textContent ?? '').replace(/ \(\d{4}\)$/, '') === release
+    [...container.querySelectorAll('a, i, em, li, th, td')].some(
+      (entry) =>
+        normalizeWikipediaTitle(entry.textContent ?? '').replace(/ \(\d{4}\)$/, '') === release
     );
 
   for (const heading of content.querySelectorAll('h2')) {
-    if (!/^(?:selected |partial )?discography$/.test(normalizeWikipediaTitle(heading.textContent ?? ''))) {
+    if (
+      !/^(?:selected |partial )?discography$/.test(
+        normalizeWikipediaTitle(heading.textContent ?? '')
+      )
+    ) {
       continue;
     }
 
@@ -75,6 +101,49 @@ const containsDiscographyEntry = (content: Element, release: string): boolean =>
   return false;
 };
 
+const startsArticleSection = (block: Element): boolean =>
+  block.matches('h2, .mw-heading2') ||
+  Boolean(block.querySelector(':scope > h2, :scope > .mw-heading > h2'));
+
+const getArticleContent = (content: Element, articleUrl: string): string | undefined => {
+  const articleBody =
+    content.querySelector('.mw-parser-output') ??
+    content.querySelector('#mw-content-text') ??
+    content;
+  const cleanedBody = articleBody.cloneNode(true) as Element;
+
+  cleanedBody.querySelectorAll(navigationControls).forEach((element) => element.remove());
+  cleanedBody.querySelectorAll('h2').forEach((heading) => {
+    if (!excludedSections.has(normalizeWikipediaTitle(heading.textContent ?? ''))) {
+      return;
+    }
+
+    const section = heading.closest('section, .section');
+    if (section) {
+      section.remove();
+      return;
+    }
+
+    const headingBlock = heading.closest('.mw-heading') ?? heading;
+    for (let block = headingBlock.nextElementSibling; block && !startsArticleSection(block); ) {
+      const nextBlock = block.nextElementSibling;
+      block.remove();
+      block = nextBlock;
+    }
+    headingBlock.remove();
+  });
+
+  cleanedBody.querySelectorAll('a[href]').forEach((link) => {
+    const href = link.getAttribute('href');
+    if (href && URL.canParse(href, articleUrl)) {
+      link.setAttribute('href', new URL(href, articleUrl).href);
+    }
+  });
+
+  const html = sanitizeHtml(cleanedBody.innerHTML.trim());
+  return html.trim() ? html : undefined;
+};
+
 export const wikipediaBandInfo: DataFetcher<string> = async (songInfo) => {
   if (!songInfo || !songInfo.artist) {
     return;
@@ -85,42 +154,24 @@ export const wikipediaBandInfo: DataFetcher<string> = async (songInfo) => {
   if (!article) {
     return;
   }
-  const wikipediaBody = await wikipediaClient.getBandInfoPageHtml(article.url);
+  const wikipediaBody = await wikipediaClient.getBandInfoPageHtml(article.title);
   const wikipediaDom = parseHtml(wikipediaBody);
 
-  const heading = wikipediaDom.querySelector('h1')?.textContent;
-  if (!heading || normalizeWikipediaTitle(heading) !== normalizeWikipediaTitle(article.title)) {
-    return;
-  }
-  const content = wikipediaDom.querySelector('#content');
+  const content =
+    wikipediaDom.querySelector('.mw-parser-output') ?? wikipediaDom.querySelector('#content');
   if (!content) {
     return;
   }
 
   const release = normalizeWikipediaTitle(album);
-  content.querySelectorAll(navigationControls).forEach((element) => element.remove());
   if (
     release &&
-    ![...content.querySelectorAll('a[href]')].some((link) => isAlbumLink(link, article.url, release)) &&
+    ![...content.querySelectorAll('a[href]')].some((link) =>
+      isAlbumLink(link, article.url, release)
+    ) &&
     !containsDiscographyEntry(content, release)
   ) {
     return;
   }
-  content.querySelectorAll('section, .section').forEach((section) => {
-    const sectionHeading = section.querySelector(
-      ':scope > :is(h2, h3, h4, h5, h6), :scope > .mw-heading > :is(h2, h3, h4, h5, h6)'
-    )?.textContent;
-    if (sectionHeading && excludedSections.has(normalizeWikipediaTitle(sectionHeading))) {
-      section.remove();
-    }
-  });
-
-  content.querySelectorAll('a[href]').forEach((link) => {
-    const href = link.getAttribute('href');
-    if (href && URL.canParse(href, article.url)) {
-      link.setAttribute('href', new URL(href, article.url).href);
-    }
-  });
-
-  return sanitizeHtml(content.innerHTML.trim());
+  return getArticleContent(content, article.url);
 };
