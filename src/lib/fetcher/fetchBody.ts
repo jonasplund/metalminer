@@ -19,12 +19,18 @@ const fetchSameOrigin = async (initialUrl: URL, options: RequestInit): Promise<R
 
     await response.body?.cancel();
     if (redirects >= maximumRedirects || !URL.canParse(location, url)) {
-      throw new ProviderRequestError(`Could not follow a redirect from ${initialUrl.hostname}`, response.status);
+      throw new ProviderRequestError(
+        `Could not follow a redirect from ${initialUrl.hostname}`,
+        response.status
+      );
     }
 
     const nextUrl = new URL(location, url);
     if (nextUrl.protocol !== initialUrl.protocol || nextUrl.origin !== initialUrl.origin) {
-      throw new ProviderRequestError(`Blocked cross-origin redirect from ${initialUrl.hostname}`, response.status);
+      throw new ProviderRequestError(
+        `Blocked cross-origin redirect from ${initialUrl.hostname}`,
+        response.status
+      );
     }
     url = nextUrl;
   }
@@ -53,6 +59,16 @@ export const fetchBody = async <T>(
 
   try {
     const requestOptions = { ...fetchOptions, signal };
+    if (hostname === 'www.metal-archives.com' || hostname === 'metal-archives.com') {
+      const headers = new Headers(requestOptions.headers);
+      if (!headers.has('user-agent')) {
+        headers.set('user-agent', 'MetalMiner/3.0.1 (+https://www.npmjs.com/package/metalminer)');
+      }
+      if (!headers.has('accept')) {
+        headers.set('accept', bodyFormat === 'JSON' ? 'application/json' : 'text/html, */*;q=0.8');
+      }
+      requestOptions.headers = headers;
+    }
     const request = sameOriginRedirects
       ? fetchSameOrigin(initialUrl, requestOptions)
       : fetch(url, requestOptions);
@@ -74,12 +90,16 @@ export const fetchBody = async <T>(
     }
     return await readBody(response).catch(() => {
       throw new ProviderRequestError(
-        bodyFormat === 'JSON' ? `${hostname} returned invalid JSON` : `Could not read the response from ${hostname}`
+        bodyFormat === 'JSON'
+          ? `${hostname} returned invalid JSON`
+          : `Could not read the response from ${hostname}`
       );
     });
   } catch (error: unknown) {
     if (deadline.aborted) {
-      throw new ProviderRequestError(`Request to ${hostname} timed out after ${requestTimeoutMs / 1000} seconds`);
+      throw new ProviderRequestError(
+        `Request to ${hostname} timed out after ${requestTimeoutMs / 1000} seconds`
+      );
     }
     if (signal.aborted) {
       throw new ProviderRequestError(`Request to ${hostname} was cancelled`);

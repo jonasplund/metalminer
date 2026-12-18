@@ -6,6 +6,8 @@ import { parseHtml } from '../parseHtml';
 
 const baseUrl = 'https://www.metal-archives.com';
 
+const inFlightSearches = new Map<string, Promise<MetalArchivesSearchResponse>>();
+
 export const stripTrackPrefix = (input: string): string => input.replace(/^[0-9]{2,3} - /, '');
 
 export const stripAlbumEdition = (album: string): string => album.replace(/\(.*?\)/g, '').trim();
@@ -13,7 +15,9 @@ export const stripAlbumEdition = (album: string): string => album.replace(/\(.*?
 const normalizeLabel = (label: string): string =>
   label.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 
-export const getMetalArchivesBandLinks = (container: ParentNode): { id: string; name: string }[] => {
+export const getMetalArchivesBandLinks = (
+  container: ParentNode
+): { id: string; name: string }[] => {
   const links: { id: string; name: string }[] = [];
   for (const anchor of container.querySelectorAll('a[href]')) {
     const href = anchor.getAttribute('href');
@@ -63,8 +67,9 @@ export const findMetalArchivesBandId = (
     }
 
     cell.innerHTML = artistMarkup;
-    const bandId = getMetalArchivesBandLinks(cell.content)
-      .find(({ name }) => normalizeLabel(name) === expectedArtist)?.id;
+    const bandId = getMetalArchivesBandLinks(cell.content).find(
+      ({ name }) => normalizeLabel(name) === expectedArtist
+    )?.id;
     if (bandId && release === expectedAlbum) {
       return bandId;
     }
@@ -79,14 +84,31 @@ const search = async (
   query: URLSearchParams
 ): Promise<MetalArchivesSearchResponse> => {
   const url = `${baseUrl}/search/ajax-advanced/searching/${category}/?${query}`;
-  const response = await fetchJson<MetalArchivesSearchResponse>(url);
-  if (response.error) {
-    throw new ProviderRequestError(`Metal Archives returned an error for its ${category} search`);
+  const pendingSearch = inFlightSearches.get(url);
+  if (pendingSearch) {
+    return pendingSearch;
   }
-  return response;
+
+  const searchPromise = (async (): Promise<MetalArchivesSearchResponse> => {
+    const response = await fetchJson<MetalArchivesSearchResponse>(url);
+    if (response.error) {
+      throw new ProviderRequestError(`Metal Archives returned an error for its ${category} search`);
+    }
+    return response;
+  })();
+  const sharedSearchPromise = searchPromise.finally(() => {
+    if (inFlightSearches.get(url) === sharedSearchPromise) {
+      inFlightSearches.delete(url);
+    }
+  });
+  inFlightSearches.set(url, sharedSearchPromise);
+  return sharedSearchPromise;
 };
 
-const searchAlbums = async (album: string, artist: string): Promise<MetalArchivesSearchResponse> => {
+const searchAlbums = async (
+  album: string,
+  artist: string
+): Promise<MetalArchivesSearchResponse> => {
   const query = new URLSearchParams({
     bandName: artist,
     releaseTitle: stripAlbumEdition(album),
@@ -111,10 +133,8 @@ export const metalArchivesClient = {
     const href = `${baseUrl}/release/ajax-view-lyrics/id/${songId}`;
     return fetchString(href);
   },
-  getSimilarArtists: async (
-    artist: string,
-    album: string
-  ): Promise<MetalArchivesSearchResponse> => searchAlbums(album, artist),
+  getSimilarArtists: async (artist: string, album: string): Promise<MetalArchivesSearchResponse> =>
+    searchAlbums(album, artist),
   searchAlbums,
   getBandInfo: async (bandId: string): Promise<string> => {
     const readMoreUrl = `${baseUrl}/band/read-more/id/${bandId}`;
