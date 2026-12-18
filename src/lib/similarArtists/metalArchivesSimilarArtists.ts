@@ -11,7 +11,11 @@ export const metalArchivesSimilarArtists: DataFetcher<string[]> = async (songInf
     return;
   }
   const albumSearchResult = await metalArchivesClient.searchAlbums(songInfo.album, songInfo.artist);
-  const bandId = findMetalArchivesBandId(albumSearchResult.aaData, songInfo.artist, songInfo.album);
+  let bandId = findMetalArchivesBandId(albumSearchResult.aaData, songInfo.artist, songInfo.album);
+  if (!bandId) {
+    const artistSearchResult = await metalArchivesClient.searchAlbums('', songInfo.artist);
+    bandId = findMetalArchivesBandId(artistSearchResult.aaData, songInfo.artist);
+  }
   if (!bandId) {
     return;
   }

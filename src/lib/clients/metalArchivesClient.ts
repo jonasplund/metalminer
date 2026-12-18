@@ -43,15 +43,15 @@ export const getMetalArchivesBandLinks = (
 export const findMetalArchivesBandId = (
   rows: string[][] | undefined,
   artist: string,
-  album: string
+  album?: string
 ): string | undefined => {
   if (!rows?.length) {
     return;
   }
 
   const expectedArtist = normalizeLabel(artist);
-  const expectedAlbum = normalizeLabel(album);
-  const baseAlbum = normalizeLabel(stripAlbumEdition(album));
+  const expectedAlbum = album ? normalizeLabel(album) : undefined;
+  const baseAlbum = album ? normalizeLabel(stripAlbumEdition(album)) : undefined;
   const cell = parseHtml('').createElement('template');
   let baseBandId: string | undefined;
 
@@ -60,17 +60,23 @@ export const findMetalArchivesBandId = (
       continue;
     }
 
+    cell.innerHTML = artistMarkup;
+    const bandId = getMetalArchivesBandLinks(cell.content).find(
+      ({ name }) => normalizeLabel(name) === expectedArtist
+    )?.id;
+    if (!bandId) {
+      continue;
+    }
+    if (!expectedAlbum) {
+      return bandId;
+    }
+
     cell.innerHTML = albumMarkup;
     const release = normalizeLabel(cell.content.textContent ?? '');
     if (release !== expectedAlbum && release !== baseAlbum) {
       continue;
     }
-
-    cell.innerHTML = artistMarkup;
-    const bandId = getMetalArchivesBandLinks(cell.content).find(
-      ({ name }) => normalizeLabel(name) === expectedArtist
-    )?.id;
-    if (bandId && release === expectedAlbum) {
+    if (release === expectedAlbum) {
       return bandId;
     }
     baseBandId ??= bandId;
