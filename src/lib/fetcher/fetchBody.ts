@@ -62,7 +62,7 @@ export const fetchBody = async <T>(
     if (hostname === 'www.metal-archives.com' || hostname === 'metal-archives.com') {
       const headers = new Headers(requestOptions.headers);
       if (!headers.has('user-agent')) {
-        headers.set('user-agent', 'MetalMiner/3.0.1 (+https://www.npmjs.com/package/metalminer)');
+        headers.set('user-agent', 'MetalMiner/3.0.2 (+https://www.npmjs.com/package/metalminer)');
       }
       if (!headers.has('accept')) {
         headers.set('accept', bodyFormat === 'JSON' ? 'application/json' : 'text/html, */*;q=0.8');
