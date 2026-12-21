@@ -20,7 +20,9 @@ export const metalArchivesSimilarArtists: DataFetcher<string[]> = async (songInf
     return;
   }
   const similarArtistsSearchResult = await metalArchivesClient.getRecommendations(bandId);
-  const links = getMetalArchivesBandLinks(parseHtml(similarArtistsSearchResult));
+  const links = getMetalArchivesBandLinks(parseHtml(similarArtistsSearchResult)).filter(
+    ({ id }) => id !== bandId
+  );
   const names = [...new Set(links.map(({ name }) => name))];
   return names.length ? names : undefined;
 };

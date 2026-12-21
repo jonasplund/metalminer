@@ -4,6 +4,7 @@ import { ConfigObject } from '../types/ConfigObject';
 import { runProviders } from './runProviders';
 import { metalArchivesLyrics } from './lyrics/metalArchivesLyrics';
 import { songLyricsLyrics } from './lyrics/songLyricsLyrics';
+import { lrclibLyrics } from './lyrics/lrclibLyrics';
 
 export const getLyrics = (settings: ConfigObject) => async (songInfo: SongInfo) => {
   const functions: FunctionCallee<string>[] = [
@@ -18,6 +19,12 @@ export const getLyrics = (settings: ConfigObject) => async (songInfo: SongInfo) 
       func: songLyricsLyrics,
       prio: 2,
       enabled: settings.remotesEnabled.songLyrics,
+    },
+    {
+      name: 'LRCLIB',
+      func: lrclibLyrics,
+      prio: 3,
+      enabled: settings.remotesEnabled.lrclib ?? settings.remotesEnabled.songLyrics,
     },
   ];
   return runProviders(functions, songInfo, settings.onProviderError);

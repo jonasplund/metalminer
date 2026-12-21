@@ -3,4 +3,5 @@ export interface SongInfo {
   album: string;
   title: string;
   musicBrainzArtistId?: string;
+  duration?: number;
 }

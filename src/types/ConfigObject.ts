@@ -9,6 +9,7 @@ export interface ConfigObject {
     google: boolean;
     lastfm: boolean;
     metalArchives: boolean;
+    lrclib?: boolean;
     setlistfm: boolean;
     songLyrics: boolean;
     wikipedia: boolean;

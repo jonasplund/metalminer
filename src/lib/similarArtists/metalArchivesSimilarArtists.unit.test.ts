@@ -22,10 +22,12 @@ test('falls back to artist search when the indexed album title is abbreviated', 
       ],
     ])
   );
-  const getRecommendations = mock.method(
-    metalArchivesClient,
-    'getRecommendations',
-    async () => '<a href="/bands/Haken/100">Haken</a><a href="/bands/Leprous/200">Leprous</a>'
+  const getRecommendations = mock.method(metalArchivesClient, 'getRecommendations', async () =>
+    [
+      '<a href="/bands/Haken/100">Haken</a>',
+      '<a href="/bands/Leprous/200">Leprous</a>',
+      '<a href="/bands/Symphony_X/371">see more</a>',
+    ].join('')
   );
 
   const similarArtists = await metalArchivesSimilarArtists({

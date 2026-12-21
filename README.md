@@ -18,11 +18,11 @@ Requires Node.js 22.22.2 or newer in the 22.x line, 24.15.0 or newer in the 24.x
 Set `METALMINER_LIVE_AUTH` to `1` and supply the relevant variables in the same terminal
 session. The suite reads keys from environment variables and skips each provider whose key is missing.
 
-| Provider | Environment variable | Requirements |
-| --- | --- | --- |
-| YouTube | `METALMINER_GOOGLE_API_KEY` | Enable YouTube Data API v3 in the Google Cloud project that owns the key. If the key has API restrictions, allow YouTube Data API v3. If it has IP restrictions, allow the public outbound IP of the machine running the test. Website-restricted keys are for browser calls. [Google Cloud key restrictions](https://docs.cloud.google.com/api-keys/docs/add-restrictions-api-keys) |
-| Last.fm | `METALMINER_LASTFM_API_KEY` | The account that owns the key needs Last.fm Pro for similar-artist lookups. [Last.fm API policy update](https://www.reddit.com/r/lastfm/comments/1y5yhq8/api_update_pro_will_not_be_required_to_use/) |
-| setlist.fm | `METALMINER_SETLISTFM_API_KEY` | Use an active key for an approved application. If the key shows **Inactive**, request reactivation. [setlist.fm API settings](https://www.setlist.fm/settings/api) |
+| Provider   | Environment variable           | Requirements                                                                                                                                                                                                                                                                                                                                                                         |
+| ---------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| YouTube    | `METALMINER_GOOGLE_API_KEY`    | Enable YouTube Data API v3 in the Google Cloud project that owns the key. If the key has API restrictions, allow YouTube Data API v3. If it has IP restrictions, allow the public outbound IP of the machine running the test. Website-restricted keys are for browser calls. [Google Cloud key restrictions](https://docs.cloud.google.com/api-keys/docs/add-restrictions-api-keys) |
+| Last.fm    | `METALMINER_LASTFM_API_KEY`    | The account that owns the key needs Last.fm Pro for similar-artist lookups. [Last.fm API policy update](https://www.reddit.com/r/lastfm/comments/1y5yhq8/api_update_pro_will_not_be_required_to_use/)                                                                                                                                                                                |
+| setlist.fm | `METALMINER_SETLISTFM_API_KEY` | Use an active key for an approved application. If the key shows **Inactive**, request reactivation. [setlist.fm API settings](https://www.setlist.fm/settings/api)                                                                                                                                                                                                                   |
 
 For example, to run the public tests and the YouTube test in PowerShell:
 
@@ -48,6 +48,7 @@ const config = {
     google: true,
     lastfm: true,
     metalArchives: true,
+    lrclib: true,
     setlistfm: true,
     songLyrics: true,
     wikipedia: true,
@@ -100,18 +101,25 @@ Wikipedia retries a throttled request once if it can honor the server's retry ti
 within six seconds. For longer retry times, Wikipedia requests fail promptly until
 the cooldown expires.
 
-| Method | Return type | Providers | Result data |
-| --- | --- | --- | --- |
-| `getLyrics(songInfo)` | `Promise<ResultObject<string>[]>` | Metal Archives, SongLyrics | Sanitized lyrics HTML |
-| `getBandInfo(songInfo)` | `Promise<ResultObject<string>[]>` | Wikipedia, Metal Archives | Sanitized biography HTML |
-| `getSimilarArtists(songInfo)` | `Promise<ResultObject<string[]>[]>` | Metal Archives, Last.fm | Artist names |
-| `getVideo(songInfo)` | `Promise<ResultObject<string>[]>` | YouTube | YouTube video ID |
-| `getSetlist(songInfo)` | `Promise<ResultObject<string[]>[]>` | setlist.fm | Song titles from the most recent show with a populated setlist in the provider response |
+| Method                        | Return type                         | Providers                          | Result data                                                                             |
+| ----------------------------- | ----------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------- |
+| `getLyrics(songInfo)`         | `Promise<ResultObject<string>[]>`   | Metal Archives, SongLyrics, LRCLIB | Sanitized lyrics HTML                                                                   |
+| `getBandInfo(songInfo)`       | `Promise<ResultObject<string>[]>`   | Wikipedia, Metal Archives          | Sanitized biography HTML                                                                |
+| `getSimilarArtists(songInfo)` | `Promise<ResultObject<string[]>[]>` | Metal Archives, Last.fm            | Artist names                                                                            |
+| `getVideo(songInfo)`          | `Promise<ResultObject<string>[]>`   | YouTube                            | YouTube video ID                                                                        |
+| `getSetlist(songInfo)`        | `Promise<ResultObject<string[]>[]>` | setlist.fm                         | Song titles from the most recent show with a populated setlist in the provider response |
 
 For setlist.fm, supply `songInfo.musicBrainzArtistId` to look up that artist directly.
 When looking up by name, MetalMiner returns no setlist if multiple distinct artists
 have the same name. The complete setlist.fm lookup, including artist pagination,
 has a 10-second deadline.
+
+LRCLIB follows `remotesEnabled.songLyrics` by default; set `remotesEnabled.lrclib`
+to override it. Supply `songInfo.duration` in seconds when available to improve
+exact-match accuracy. LRCLIB requires an identifiable User-Agent and applies
+rate limits. Its content may be copyrighted; availability through its API is not a
+reuse license, so callers remain responsible for their use of lyrics. See the
+[LRCLIB API docs](https://lrclib.net/docs) and [terms](https://lrclib.net/terms).
 
 ### YouTube setup
 
