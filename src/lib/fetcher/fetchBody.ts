@@ -1,8 +1,29 @@
 import { ProviderRequestError } from './providerRequestError';
 
 const requestTimeoutMs = 10_000;
+const metalArchivesRequestIntervalMs = 3000;
 const redirectStatuses = new Set([301, 302, 303, 307, 308]);
 const maximumRedirects = 20;
+let metalArchivesQueue: Promise<void> = Promise.resolve();
+let nextMetalArchivesRequestAt = 0;
+
+const waitForMetalArchivesRequestSlot = async (): Promise<void> => {
+  const previousRequest = metalArchivesQueue;
+  let releaseRequest: () => void = () => undefined;
+  metalArchivesQueue = new Promise<void>((resolveRequest) => {
+    releaseRequest = resolveRequest;
+  });
+  await previousRequest;
+  try {
+    const delay = Math.max(0, nextMetalArchivesRequestAt - Date.now());
+    if (delay) {
+      await new Promise<void>((resolveDelay) => setTimeout(resolveDelay, delay));
+    }
+    nextMetalArchivesRequestAt = Date.now() + metalArchivesRequestIntervalMs;
+  } finally {
+    releaseRequest();
+  }
+};
 
 export interface FetchOptions extends RequestInit {
   sameOriginRedirects?: boolean;
@@ -58,6 +79,9 @@ export const fetchBody = async <T>(
   const signal = options?.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
 
   try {
+    if (hostname === 'www.metal-archives.com' || hostname === 'metal-archives.com') {
+      await waitForMetalArchivesRequestSlot();
+    }
     const requestOptions = { ...fetchOptions, signal };
     if (hostname === 'www.metal-archives.com' || hostname === 'metal-archives.com') {
       const headers = new Headers(requestOptions.headers);

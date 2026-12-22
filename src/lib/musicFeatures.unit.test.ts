@@ -459,6 +459,78 @@ test('getVideo only calls the provider when Google and YouTube are enabled', asy
   assert.equal(getVideo.mock.callCount(), 1);
 });
 
+test('getArtistMedia returns Commons artwork with its provider metadata', async ({ mock }) => {
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request): Promise<Response> => {
+    const url = new URL(input.toString());
+    if (url.hostname === 'query.wikidata.org') {
+      return Response.json({
+        results: {
+          bindings: [
+            {
+              item: { value: 'http://www.wikidata.org/entity/Q123' },
+              image: {
+                value: 'http://commons.wikimedia.org/wiki/Special:FilePath/Example%20Band.jpg',
+              },
+            },
+          ],
+        },
+      });
+    }
+    if (url.hostname === 'commons.wikimedia.org') {
+      return Response.json({
+        query: {
+          pages: [
+            {
+              imageinfo: [
+                {
+                  thumburl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg',
+                  descriptionurl: 'https://commons.wikimedia.org/wiki/File:Example_Band.jpg',
+                  extmetadata: { LicenseShortName: { value: 'CC BY-SA 4.0' } },
+                },
+              ],
+            },
+          ],
+        },
+      });
+    }
+    return new Response(new Uint8Array([1, 2, 3]), {
+      headers: { 'content-type': 'image/jpeg' },
+    });
+  });
+  const miner = metalminer({
+    remotesEnabled: {
+      google: false,
+      lastfm: false,
+      metalArchives: false,
+      setlistfm: false,
+      songLyrics: false,
+      wikipedia: false,
+      youtube: false,
+    },
+  });
+
+  assert.deepEqual(
+    await miner.getArtistMedia({
+      ...song,
+      musicBrainzArtistId: '12345678-1234-1234-1234-123456789abc',
+    }),
+    [
+      {
+        name: 'Wikimedia Commons',
+        data: {
+          photo: {
+            sourceUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg',
+            sourcePageUrl: 'https://commons.wikimedia.org/wiki/File:Example_Band.jpg',
+            bytes: new Uint8Array([1, 2, 3]),
+            contentType: 'image/jpeg',
+            licenseName: 'CC BY-SA 4.0',
+          },
+        },
+      },
+    ]
+  );
+});
+
 test('setlist.fm skips empty shows and returns the songs from every set', async ({ mock }) => {
   const searchArtists = mock.method(setlistfmClient, 'searchArtists', async () => ({
     artist: [
