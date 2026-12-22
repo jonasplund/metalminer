@@ -13,7 +13,7 @@ const supportedContentTypes = new Set<ArtistMediaAsset['contentType']>([
 export const fetchArtistImage = async (
   sourceUrl: string,
   sourcePageUrl: string,
-  allowedOrigin: string,
+  allowedOrigin: string | readonly string[],
   allowedPathPrefix: string,
   options?: FetchOptions
 ): Promise<Pick<ArtistMediaAsset, 'sourceUrl' | 'sourcePageUrl' | 'bytes' | 'contentType'>> => {
@@ -21,7 +21,8 @@ export const fetchArtistImage = async (
     throw new ProviderRequestError('Provider returned an invalid artist image URL');
   }
   const imageUrl = new URL(sourceUrl);
-  if (imageUrl.origin !== allowedOrigin || !imageUrl.pathname.startsWith(allowedPathPrefix)) {
+  const allowedOrigins = Array.isArray(allowedOrigin) ? allowedOrigin : [allowedOrigin];
+  if (!allowedOrigins.includes(imageUrl.origin) || !imageUrl.pathname.startsWith(allowedPathPrefix)) {
     throw new ProviderRequestError('Provider returned an unsupported artist image URL');
   }
   const image = await fetchBody(

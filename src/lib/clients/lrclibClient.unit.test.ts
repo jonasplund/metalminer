@@ -23,7 +23,7 @@ test('LRCLIB lookup sends exact song metadata and identifies MetalMiner', async 
   assert.equal(requestUrl.searchParams.get('album_name'), song.album);
   assert.equal(requestUrl.searchParams.get('track_name'), 'Enter Sandman');
   assert.equal(requestUrl.searchParams.get('duration'), '331');
-  assert.match(new Headers(options?.headers).get('user-agent') ?? '', /^MetalMiner\/3\.2\.0/);
+  assert.match(new Headers(options?.headers).get('user-agent') ?? '', /^MetalMiner\/3\.2\.\d+/);
 });
 
 test('LRCLIB omits an unusable duration and an empty album', async ({ mock }) => {

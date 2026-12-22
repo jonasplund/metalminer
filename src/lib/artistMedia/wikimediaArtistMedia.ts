@@ -90,7 +90,9 @@ const getCommonsPhoto = async (filename: string): Promise<ArtistMediaAsset | und
     return undefined;
   }
   if (
-    new URL(sourceUrl).origin !== 'https://upload.wikimedia.org' ||
+    !['https://upload.wikimedia.org', 'https://thumb.wikimedia.org'].includes(
+      new URL(sourceUrl).origin
+    ) ||
     new URL(sourcePageUrl).origin !== 'https://commons.wikimedia.org'
   ) {
     return undefined;
@@ -98,7 +100,7 @@ const getCommonsPhoto = async (filename: string): Promise<ArtistMediaAsset | und
   const fetchedImage = await fetchArtistImage(
     sourceUrl,
     sourcePageUrl,
-    'https://upload.wikimedia.org',
+    ['https://upload.wikimedia.org', 'https://thumb.wikimedia.org'],
     '/wikipedia/commons/thumb/'
   );
   const metadata = image.extmetadata;

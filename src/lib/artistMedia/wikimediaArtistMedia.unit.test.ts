@@ -9,7 +9,7 @@ test('gets an attributed bounded Commons photo from a confirmed MusicBrainz arti
 }) => {
   const calls = mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
     const url = new URL(input.toString());
-    if (url.hostname === 'upload.wikimedia.org') {
+    if (url.hostname === 'thumb.wikimedia.org') {
       return new Response(new Uint8Array([1, 2, 3]), {
         headers: { 'content-type': 'image/jpeg' },
       });
@@ -37,7 +37,7 @@ test('gets an attributed bounded Commons photo from a confirmed MusicBrainz arti
           {
             imageinfo: [
               {
-                thumburl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg',
+                thumburl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/example.jpg',
                 descriptionurl: 'https://commons.wikimedia.org/wiki/File:Example_Band.jpg',
                 extmetadata: {
                   Artist: { value: '<a href="https://author.test">Example Author</a>' },
@@ -61,7 +61,7 @@ test('gets an attributed bounded Commons photo from a confirmed MusicBrainz arti
     }),
     {
       photo: {
-        sourceUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/example.jpg',
+        sourceUrl: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/example.jpg',
         sourcePageUrl: 'https://commons.wikimedia.org/wiki/File:Example_Band.jpg',
         bytes: new Uint8Array([1, 2, 3]),
         contentType: 'image/jpeg',
