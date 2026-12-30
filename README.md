@@ -99,6 +99,13 @@ interface ArtistMedia {
   bandId?: string;
   bandUrl?: string;
 }
+
+interface ArtistGenres {
+  bandName: string;
+  bandId: string;
+  bandUrl: string;
+  genres: string[];
+}
 ```
 
 ## Methods
@@ -126,6 +133,7 @@ the cooldown expires.
 | `getVideo(songInfo)`          | `Promise<ResultObject<string>[]>`   | YouTube                            | YouTube video ID                                                                        |
 | `getSetlist(songInfo)`        | `Promise<ResultObject<string[]>[]>` | setlist.fm                         | Song titles from the most recent show with a populated setlist in the provider response |
 | `getArtistMedia(songInfo)`    | `Promise<ResultObject<ArtistMedia>[]>` | Metal Archives, Wikimedia Commons | Band logo/photo bytes, source pages, and available license attribution |
+| `getArtistGenres(songInfo)`   | `Promise<ResultObject<ArtistGenres>[]>` | Metal Archives | Confirmed band name, band ID, band URL, and genre labels from the band profile |
 
 For setlist.fm, supply `songInfo.musicBrainzArtistId` to look up that artist directly.
 When looking up by name, MetalMiner returns no setlist if multiple distinct artists
@@ -133,6 +141,8 @@ have the same name. The complete setlist.fm lookup, including artist pagination,
 has a 10-second deadline.
 
 Artist media lookup uses an exact Metal Archives artist-and-album match for band logos and photos. When a confirmed `songInfo.musicBrainzArtistId` maps to one Wikidata item, Wikimedia Commons can supply a fallback photo with its available author/license metadata. The image bytes are included so the caller can validate and cache them locally. Metal Archives requests are spaced at least three seconds apart.
+
+Artist genre lookup uses the same exact Metal Archives artist-and-album matching and returns the confirmed band identity alongside its profile genres. It does not depend on band artwork being present; a confirmed match can return an empty `genres` array when the profile has no genre value.
 
 LRCLIB follows `remotesEnabled.songLyrics` by default; set `remotesEnabled.lrclib`
 to override it. Supply `songInfo.duration` in seconds when available to improve

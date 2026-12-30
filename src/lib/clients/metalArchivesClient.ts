@@ -85,6 +85,31 @@ export const findMetalArchivesBandId = (
   return baseBandId;
 };
 
+export const findMetalArchivesBandUrl = (
+  rows: string[][] | undefined,
+  bandId: string
+): string | undefined => {
+  if (!rows?.length) return;
+
+  const template = parseHtml('').createElement('template');
+  for (const [artistMarkup] of rows) {
+    if (!artistMarkup) continue;
+    template.innerHTML = artistMarkup;
+    const anchor = [...template.content.querySelectorAll('a[href]')].find((candidate) => {
+      const href = candidate.getAttribute('href');
+      if (!href || !URL.canParse(href, baseUrl)) return false;
+      const url = new URL(href, baseUrl);
+      return (
+        (url.protocol === 'https:' || url.protocol === 'http:') &&
+        (url.hostname === 'www.metal-archives.com' || url.hostname === 'metal-archives.com') &&
+        url.pathname.match(/^\/bands\/[^/]+\/(\d+)\/?$/)?.[1] === bandId
+      );
+    });
+    const href = anchor?.getAttribute('href');
+    if (href) return new URL(href, baseUrl).toString();
+  }
+};
+
 const search = async (
   category: 'albums' | 'songs',
   query: URLSearchParams
