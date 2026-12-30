@@ -48,6 +48,7 @@ const config = {
     google: true,
     lastfm: true,
     metalArchives: true,
+    musicBrainz: true,
     lrclib: true,
     setlistfm: true,
     songLyrics: true,
@@ -106,6 +107,37 @@ interface ArtistGenres {
   bandUrl: string;
   genres: string[];
 }
+
+interface MusicBrainzArtistGenreLookup {
+  matchStatus: 'matched' | 'ambiguous' | 'no-match';
+  requestedArtistName: string;
+  candidates: Array<{
+    artistId: string;
+    artistName: string;
+    artistUrl: string;
+    score?: number;
+    matchEvidence: 'confirmed-artist-id' | 'exact-artist-name';
+    requestedNameMatches: boolean;
+    genres?: string[];
+  }>;
+}
+
+interface MusicBrainzReleaseGroupGenreLookup {
+  matchStatus: 'matched' | 'ambiguous' | 'no-match' | 'missing-artist-id';
+  artistId?: string;
+  requestedAlbumTitle: string;
+  candidates: Array<{
+    releaseGroupId: string;
+    title: string;
+    releaseGroupUrl: string;
+    score?: number;
+    artistCreditIds: string[];
+    artistCreditNames: string[];
+    artistIdMatches: boolean;
+    exactTitleMatches: boolean;
+    genres?: string[];
+  }>;
+}
 ```
 
 ## Methods
@@ -125,15 +157,17 @@ Wikipedia retries a throttled request once if it can honor the server's retry ti
 within six seconds. For longer retry times, Wikipedia requests fail promptly until
 the cooldown expires.
 
-| Method                        | Return type                         | Providers                          | Result data                                                                             |
-| ----------------------------- | ----------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------- |
-| `getLyrics(songInfo)`         | `Promise<ResultObject<string>[]>`   | Metal Archives, SongLyrics, LRCLIB | Sanitized lyrics HTML                                                                   |
-| `getBandInfo(songInfo)`       | `Promise<ResultObject<string>[]>`   | Wikipedia, Metal Archives          | Sanitized biography HTML                                                                |
-| `getSimilarArtists(songInfo)` | `Promise<ResultObject<string[]>[]>` | Metal Archives, Last.fm            | Artist names                                                                            |
-| `getVideo(songInfo)`          | `Promise<ResultObject<string>[]>`   | YouTube                            | YouTube video ID                                                                        |
-| `getSetlist(songInfo)`        | `Promise<ResultObject<string[]>[]>` | setlist.fm                         | Song titles from the most recent show with a populated setlist in the provider response |
-| `getArtistMedia(songInfo)`    | `Promise<ResultObject<ArtistMedia>[]>` | Metal Archives, Wikimedia Commons | Band logo/photo bytes, source pages, and available license attribution |
-| `getArtistGenres(songInfo)`   | `Promise<ResultObject<ArtistGenres>[]>` | Metal Archives | Confirmed band name, band ID, band URL, and genre labels from the band profile |
+| Method                                       | Return type                                                   | Providers                          | Result data                                                                                          |
+| -------------------------------------------- | ------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `getLyrics(songInfo)`                        | `Promise<ResultObject<string>[]>`                             | Metal Archives, SongLyrics, LRCLIB | Sanitized lyrics HTML                                                                                |
+| `getBandInfo(songInfo)`                      | `Promise<ResultObject<string>[]>`                             | Wikipedia, Metal Archives          | Sanitized biography HTML                                                                             |
+| `getSimilarArtists(songInfo)`                | `Promise<ResultObject<string[]>[]>`                           | Metal Archives, Last.fm            | Artist names                                                                                         |
+| `getVideo(songInfo)`                         | `Promise<ResultObject<string>[]>`                             | YouTube                            | YouTube video ID                                                                                     |
+| `getSetlist(songInfo)`                       | `Promise<ResultObject<string[]>[]>`                           | setlist.fm                         | Song titles from the most recent show with a populated setlist in the provider response              |
+| `getArtistMedia(songInfo)`                   | `Promise<ResultObject<ArtistMedia>[]>`                        | Metal Archives, Wikimedia Commons  | Band logo/photo bytes, source pages, and available license attribution                               |
+| `getArtistGenres(songInfo)`                  | `Promise<ResultObject<ArtistGenres>[]>`                       | Metal Archives                     | Confirmed band name, band ID, band URL, and genre labels from the band profile                       |
+| `getMusicBrainzArtistGenres(songInfo)`       | `Promise<ResultObject<MusicBrainzArtistGenreLookup>[]>`       | MusicBrainz                        | Artist MBID, exact-name match evidence, and genres                                                   |
+| `getMusicBrainzReleaseGroupGenres(songInfo)` | `Promise<ResultObject<MusicBrainzReleaseGroupGenreLookup>[]>` | MusicBrainz                        | Release-group candidates, IDs, title and artist-credit evidence, and genres for a unique exact match |
 
 For setlist.fm, supply `songInfo.musicBrainzArtistId` to look up that artist directly.
 When looking up by name, MetalMiner returns no setlist if multiple distinct artists
@@ -143,6 +177,8 @@ has a 10-second deadline.
 Artist media lookup uses an exact Metal Archives artist-and-album match for band logos and photos. When a confirmed `songInfo.musicBrainzArtistId` maps to one Wikidata item, Wikimedia Commons can supply a fallback photo with its available author/license metadata. The image bytes are included so the caller can validate and cache them locally. Metal Archives requests are spaced at least three seconds apart.
 
 Artist genre lookup uses the same exact Metal Archives artist-and-album matching and returns the confirmed band identity alongside its profile genres. It does not depend on band artwork being present; a confirmed match can return an empty `genres` array when the profile has no genre value.
+
+MusicBrainz requests use the supplied artist MBID when available. Name-based artist lookup accepts only one exact normalized name and returns ambiguity evidence otherwise. Release-group lookup requires an artist MBID, returns candidate IDs, scores, titles, and artist credits, and fetches genres only when exactly one candidate has both the requested artist and exact normalized album title. MusicBrainz requests use an identifiable User-Agent and are paced to at least 1.1 seconds apart.
 
 LRCLIB follows `remotesEnabled.songLyrics` by default; set `remotesEnabled.lrclib`
 to override it. Supply `songInfo.duration` in seconds when available to improve
